@@ -64,21 +64,24 @@ const agent = createAgent(
   log,
 );
 
-async function poll(): Promise<void> {
+/** One check of the mailbox. False when the check itself failed (an email failing is logged). */
+async function poll(): Promise<boolean> {
   try {
     const result = await agent.runOnce();
     if (result.drafted + result.skipped + result.failed > 0)
       log("poll", result);
+    return true;
   } catch (error) {
     log("poll_failed", {
       error: error instanceof Error ? error.message : String(error),
     });
+    return false;
   }
 }
 
 log("started", { mailbox, model: model.model, pollSeconds, dryRun });
 if (process.argv.includes("--once")) {
-  await poll();
+  process.exitCode = (await poll()) ? 0 : 1;
 } else {
   let stopping = false;
   for (const signal of ["SIGINT", "SIGTERM"] as const) {

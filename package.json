@@ -14,7 +14,8 @@
     "once:local": "node --env-file=$HOME/.config/outlook-draft-agent/env.local src/main.ts --once",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit",
-    "eval": "node eval/run.ts"
+    "eval": "node eval/run.ts",
+    "check:local": "node --env-file=$HOME/.config/outlook-draft-agent/env.local scripts/check-graph.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

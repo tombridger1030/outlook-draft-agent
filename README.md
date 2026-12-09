@@ -50,6 +50,10 @@ Administrator** (only for step 1), and an API key for an AI model.
    outside this folder. Nothing secret is printed. To limit the app to that one mailbox (strongly
    recommended for a real office), follow [docs/limit-to-one-mailbox.md](docs/limit-to-one-mailbox.md).
 
+   Then check the Microsoft side, with no AI involved: `npm run check:local` reads the Inbox, saves
+   one test reply draft, finds it in Drafts, deletes that one test draft again and confirms Sent
+   Items did not change. It prints no email text.
+
 2. **Add the model key.** Create an API key with your model provider, then run
    `bash scripts/save-secret.sh MODEL_API_KEY` and paste it when asked (it is not shown). Set the
    provider and model the same way, or edit the env file: see [env.example](env.example) for every
