@@ -1,0 +1,16 @@
+# One small always-on machine on Fly.io. Change `app` to a name of your own.
+# Settings and secrets: fly secrets import < ~/.config/outlook-draft-agent/env.local
+app = "outlook-draft-agent"
+# Toronto, so the email the agent reads is processed in Canada.
+primary_region = "yyz"
+
+[build]
+
+# No [http_service]: the agent opens no port and nobody can reach it from outside.
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[[restart]]
+  policy = "always"

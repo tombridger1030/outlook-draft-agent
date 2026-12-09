@@ -1,0 +1,23 @@
+{
+  "name": "outlook-draft-agent",
+  "version": "0.1.0",
+  "description": "Turns incoming Outlook email into reply drafts in the mailbox's own Drafts folder. Never sends.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "start:local": "node --env-file=$HOME/.config/outlook-draft-agent/env.local src/main.ts",
+    "once:local": "node --env-file=$HOME/.config/outlook-draft-agent/env.local src/main.ts --once",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "eval": "node eval/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

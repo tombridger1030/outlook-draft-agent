@@ -1,0 +1,7 @@
+node_modules
+.git
+eval
+test
+docs
+*.local
+*.local.md
