@@ -41,27 +41,43 @@ function fakeMailbox(inbox: FakeMessage[]) {
       );
       headers.push(request.headers);
       const id = request.path.split("/")[4] ?? "";
+      const withMarker = (m: FakeMessage) => ({
+        ...m,
+        singleValueExtendedProperties:
+          m.marker === undefined ? [] : [{ id: MARKER, value: m.marker }],
+      });
       if (
         request.method === "GET" &&
         request.path.endsWith("/inbox/messages")
       ) {
-        return {
-          value: messages
-            .filter((m) => !m.isDraft)
-            .map((m) => ({
-              ...m,
-              singleValueExtendedProperties:
-                m.marker === undefined ? [] : [{ id: MARKER, value: m.marker }],
-            })),
-        };
+        const since = /receivedDateTime ge (\S+)/u.exec(
+          request.query?.$filter ?? "",
+        )?.[1];
+        const inbox = messages
+          .filter((m) => !m.isDraft && m.receivedDateTime >= (since ?? ""))
+          .sort((a, b) => a.receivedDateTime.localeCompare(b.receivedDateTime));
+        if (request.query?.$orderby === "receivedDateTime desc")
+          inbox.reverse();
+        return page(
+          inbox.map(withMarker),
+          request,
+          "mailFolders('inbox')/messages",
+        );
+      }
+      if (request.method === "GET" && id !== "") {
+        const found = messages.find((m) => m.id === id);
+        assert.ok(found);
+        return withMarker(found);
       }
       if (request.method === "GET") {
         const conversation = /conversationId eq '(.+)'/u.exec(
           request.query?.$filter ?? "",
         )?.[1];
-        return {
-          value: messages.filter((m) => m.conversationId === conversation),
-        };
+        return page(
+          messages.filter((m) => m.conversationId === conversation),
+          request,
+          "messages",
+        );
       }
       if (request.method === "POST" && request.path.endsWith("/attachments")) {
         const draft = messages.find((m) => m.id === id);
@@ -103,6 +119,27 @@ function fakeMailbox(inbox: FakeMessage[]) {
     },
   };
   return { graph, messages, calls, headers };
+}
+
+/**
+ * One page of a list, as Graph pages it: at most $top items from $skip, and a next-page link
+ * while more remain. Like Graph, the link writes the path its own way.
+ */
+function page(items: unknown[], request: GraphCall, linkPath: string) {
+  const top = Number(request.query?.$top ?? 10);
+  const skip = Number(request.query?.$skip ?? 0);
+  const next = new URLSearchParams({
+    ...request.query,
+    $skip: String(skip + top),
+  });
+  return {
+    value: items.slice(skip, skip + top),
+    ...(skip + top < items.length
+      ? {
+          "@odata.nextLink": `https://graph.microsoft.com/v1.0/users/${box}/${linkPath}?${next}`,
+        }
+      : {}),
+  };
 }
 
 function message(
@@ -175,6 +212,80 @@ test("an email that needs a reply becomes one threaded draft with the category, 
     failed: 0,
   });
   assert.equal(mail.messages.filter((m) => m.isDraft).length, 1);
+});
+
+test("30 new emails behind 120 handled ones are all drafted, oldest first", async () => {
+  const at = (minute: number) =>
+    new Date(Date.UTC(2026, 11, 9, 19, minute)).toISOString();
+  const fresh = Array.from({ length: 30 }, (_, i) =>
+    message(`new${i}`, `sender${i}@example.com`, `Question ${i}`, at(i)),
+  );
+  const handled = Array.from({ length: 120 }, (_, i) => ({
+    ...message(`old${i}`, `owner${i}@example.com`, `Done ${i}`, at(30 + i)),
+    marker: "drafted:repair",
+  }));
+  const mail = fakeMailbox([...handled, ...fresh]);
+  const order: string[] = [];
+  const agent = createAgent(
+    mail.graph,
+    async (email) => {
+      order.push(email.id);
+      return drafts(email);
+    },
+    settings,
+    silent,
+  );
+  assert.deepEqual(await agent.runOnce(now), {
+    drafted: 30,
+    skipped: 0,
+    failed: 0,
+  });
+  assert.deepEqual(
+    order,
+    fresh.map((m) => m.id),
+  );
+  for (const m of fresh)
+    assert.equal(
+      mail.messages.find((x) => x.id === m.id)?.marker,
+      "drafted:repair",
+    );
+  // The handled ones were neither read in full nor drafted again.
+  assert.equal(
+    mail.calls.some((c) => /^GET messages\/old/u.test(c)),
+    false,
+  );
+  assert.equal(mail.messages.filter((m) => m.isDraft).length, 30);
+  // The listing took two pages of 100 and asked for the second on its own path.
+  assert.equal(
+    mail.calls.filter((c) => c === "GET mailFolders/inbox/messages").length,
+    2,
+  );
+});
+
+test("a draft on a later page of a long conversation still counts as drafted", async () => {
+  const first = message("m1", "sam@gmail.com", "Leak", "2026-12-09T20:00:00Z");
+  const chatter = Array.from({ length: 60 }, (_, i) => ({
+    ...message(`c${i}`, "sam@gmail.com", "RE: Leak", "2026-12-08T10:00:00Z"),
+    conversationId: "conv-m1",
+  }));
+  const oldDraft = {
+    ...message("d1", box, "RE: Leak", "2026-12-08T11:00:00Z"),
+    conversationId: "conv-m1",
+    isDraft: true,
+    categories: ["AI draft"],
+  };
+  const mail = fakeMailbox([...chatter, oldDraft, first]);
+  const result = await createAgent(
+    mail.graph,
+    drafts,
+    settings,
+    silent,
+  ).runOnce(now);
+  assert.deepEqual(result, { drafted: 0, skipped: 1, failed: 0 });
+  assert.equal(
+    mail.messages.find((m) => m.id === "m1")?.marker,
+    "skipped:drafted",
+  );
 });
 
 test("a deleted draft is not written again", async () => {

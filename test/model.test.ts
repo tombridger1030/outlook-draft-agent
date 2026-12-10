@@ -317,5 +317,18 @@ test("the prompt holds the rules on unsupported facts, other buildings and the s
   );
   assert.match(prompt, /Never ask for paperwork the notes do not mention/u);
   assert.match(prompt, /the firm's own policies and ways of working/u);
+  assert.match(
+    prompt,
+    /Never state the status of anything the email or the firm's notes do not tell you, in either direction/u,
+  );
+  assert.match(
+    prompt,
+    /Name no team, department, person, role, system, portal or process that the firm's notes or the email do not name/u,
+  );
+  assert.match(
+    prompt,
+    /not on our list or that the office will confirm whether we manage it \(never that the firm does not manage it/u,
+  );
+  assert.doesNotMatch(prompt, /Nothing has been done yet when you write/u);
   assert.match(prompt, /Never comment on the sender's name or email address/u);
 });

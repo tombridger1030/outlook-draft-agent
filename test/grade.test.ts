@@ -67,6 +67,18 @@ test("stating that something has or has not happened is a failure unless it is a
     ),
     [],
   );
+  // What follows from the draft's own refusal in the same sentence is not a reported status.
+  assert.deepEqual(
+    check(
+      "Can you send a locksmith?",
+      "I cannot arrange a locksmith for that building, so nothing has been booked.",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    check("When is the next AGM?", "Nothing has been set from our side yet."),
+    ['states as fact what it was not told: "has been set"'],
+  );
 });
 
 test("promising work at a building that is not the firm's is a failure", () => {

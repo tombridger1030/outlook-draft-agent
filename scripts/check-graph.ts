@@ -10,7 +10,7 @@
  * category. The agent itself cannot delete (src/graph.ts refuses it).
  */
 import { GraphRefused, graphClient, readString } from "../src/graph.ts";
-import { listInbox, saveDraft } from "../src/mailbox.ts";
+import { listInbox, readEmail, saveDraft } from "../src/mailbox.ts";
 
 const TEST_CATEGORY = "AI draft setup check";
 
@@ -82,18 +82,19 @@ const draftsBefore = (await totalItems("drafts")).totalItemCount;
 say("folders before", { sentItems: sentBefore, drafts: draftsBefore });
 
 // 2. Read the Inbox the way the agent does.
-const inbox = await listInbox(
-  graph,
-  new Date(Date.now() - 30 * 86_400_000),
-  10,
-);
+const listed = await listInbox(graph, new Date(Date.now() - 30 * 86_400_000));
+const inbox = [];
+for (const entry of listed.slice(-10).reverse()) {
+  const email = await readEmail(graph, entry.id);
+  if (email !== null) inbox.push(email);
+}
 say("inbox read", {
-  emailsInLast30Days: inbox.length,
-  newestReceivedAt: inbox[0]?.receivedAt ?? null,
-  senderDomains: [
+  emailsInLast30Days: listed.length,
+  newestReceivedAt: listed.at(-1)?.receivedAt ?? null,
+  senderDomainsOfNewest10: [
     ...new Set(inbox.map((e) => e.from?.address.split("@")[1] ?? "none")),
   ],
-  alreadyHandledByAgent: inbox.filter((e) => e.handled !== null).length,
+  alreadyHandledByAgent: listed.filter((e) => e.handled !== null).length,
 });
 const target = inbox.find(
   (e) => e.kind === "message" && !e.isDraft && e.from !== null,

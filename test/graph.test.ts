@@ -7,6 +7,7 @@ const box = "office@firm.example";
 test("the read, draft and marker calls pass on the configured mailbox", () => {
   checkCall("GET", `/users/${box}/mailFolders/inbox/messages`, undefined, box);
   checkCall("GET", `/users/${box}/messages`, undefined, box);
+  checkCall("GET", `/users/${box}/messages/AAMkAD-x_y=`, undefined, box);
   checkCall("POST", `/users/${box}/messages/AAMkAD-x_y=/createReply`, {}, box);
   checkCall(
     "PATCH",

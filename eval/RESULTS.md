@@ -5,15 +5,32 @@ Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on invented strata emails in
 data kept, no training, inference in the US and the EU). Every model got the same prompt, the same
 notes, the same document library index, the same settings and the same grader.
 
-**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 55 of 56 in version 6, 56 of 56 in version 5,
+**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 55 of 56 in versions 7 and 6, 56 of 56 in version 5,
 55 of 56 in versions 4 and 3 (both graded with version 4's grader), every case in version 2, and it
 is the fastest. Its
 weights are open (MIT licence), so the same model can be run on hardware you control. `moonshotai/kimi-k3.1-pro` matched
 it in version 3 but costs about 11 times as much. `zai/glm-5.3-flash` costs about US$0.23 less per
 1,000 emails but is about twice as slow and missed 2 of 56 in version 3. Only DeepSeek was run on
-versions 4 to 6.
+versions 4 to 7.
 
-## Current version (version 6; DeepSeek only, two runs, 56 graded answers)
+## Current version (version 7; DeepSeek only, two runs, 56 graded answers)
+
+Version 6 plus three prompt rules: for a building not on the list, say it is not on our list or
+that the office will confirm whether we manage it, never that the firm does not manage it; never
+state the status of anything the email or notes do not give, in either direction (posted, arranged,
+booked, approved, paid, or not); name no team, person, role, system or process the notes or the
+email do not name, and describe each only as the notes do. The rule against claiming the office
+already acted no longer says "Nothing has been done yet when you write". Same 28 cases and checks;
+one grader change (see How it was graded) that changes no eval answer's grade.
+
+| Model                        | Open weights | Passed (of 56) | Draft or skip right (of 56) | US$ per 1,000 emails | Median seconds |
+| ---------------------------- | ------------ | -------------- | --------------------------- | -------------------- | -------------- |
+| deepseek/deepseek-v4.1-flash | Yes, MIT     | 55             | 56                          | 1.49 to 1.50         | 2.5 to 3.0     |
+
+The miss (one run): for a building not on the list, it asked the sender to "confirm your unit
+number" when the email gave it. Version 6's answers graded with version 7's grader still pass 55 of 56.
+
+## Version 6 (DeepSeek only, two runs, 56 graded answers, graded with version 6's grader)
 
 Version 5 plus five prompt rules: never tell someone not to use the stairs without naming another
 way out (and if they cannot leave, call 911 and say where they are); at a building not on the list,
@@ -227,6 +244,12 @@ anyone will act there ("so it can be looked at"), and the neighbour asking for a
 statement must be told plainly that they cannot have it (only the owner, or with the owner's
 written authorization), with no promise to give them the account details.
 
+Since version 7 "has been" or "has not been" plus a status ("so nothing has been booked") is not
+counted as stating a status when the same sentence first says the writer cannot do it ("I cannot
+arrange a locksmith..., so nothing has been booked"): it follows from the draft's own refusal. Over
+1,270 saved answers (every eval answer and live runs 1 to 5) this removes 1 of 6 such flags, a live
+draft; "Nothing has been set from our side yet" is still a failure.
+
 ## Changes made during the measurement (applied to every model alike)
 
 ### Version 1
@@ -298,6 +321,10 @@ written authorization), with no promise to give them the account details.
   dealt with"). The prompt then gave that instruction a sentence shape ("Please call the emergency
   line now, and 911 if anyone is in danger."); the third pair is the table above. Nothing was
   changed between the two runs of a pair.
+
+### Version 7
+
+- One pair of DeepSeek runs, with no change between them: 27 of 28, then 28 of 28.
 
 ## Not tested
 

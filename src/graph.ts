@@ -1,10 +1,11 @@
 /**
  * The only way this agent talks to Microsoft Graph.
  *
- * It logs in as its own app (client credentials) and may make exactly five kinds of call, all on
- * the one mailbox it was given: list the Inbox, list one conversation, create a reply draft, add a
- * file to a draft, and update a message (a draft's body and category, or the agent's hidden
- * marker on an email it has handled). Anything else is refused here, before it leaves the process.
+ * It logs in as its own app (client credentials) and may make exactly six kinds of call, all on
+ * the one mailbox it was given: list the Inbox, read one email, list one conversation, create a
+ * reply draft, add a file to a draft, and update a message (a draft's body and category, or the
+ * agent's hidden marker on an email it has handled). Anything else is refused here, before it
+ * leaves the process.
  * The app is also never granted Mail.Send, so Microsoft would refuse a send even if this check
  * were wrong.
  */
@@ -27,6 +28,7 @@ export type Method = "GET" | "POST" | "PATCH";
 const ALLOWED: ReadonlyArray<{ method: Method; path: RegExp }> = [
   { method: "GET", path: /^\/users\/([^/]+)\/mailFolders\/inbox\/messages$/u },
   { method: "GET", path: /^\/users\/([^/]+)\/messages$/u },
+  { method: "GET", path: /^\/users\/([^/]+)\/messages\/[A-Za-z0-9_=+-]+$/u },
   {
     method: "POST",
     path: /^\/users\/([^/]+)\/messages\/[A-Za-z0-9_=+-]+\/createReply$/u,
@@ -66,7 +68,7 @@ export class GraphError extends Error {
 }
 
 /**
- * Throws GraphRefused unless the call is one of the four allowed ones, on `mailbox`. Pure.
+ * Throws GraphRefused unless the call is one of the allowed ones, on `mailbox`. Pure.
  *
  *   checkCall("GET", "/users/a@b.c/mailFolders/inbox/messages", undefined, "a@b.c") -> ok
  *   checkCall("POST", "/users/a@b.c/messages/AAk=/send", undefined, "a@b.c") -> throws

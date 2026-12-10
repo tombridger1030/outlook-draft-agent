@@ -5,6 +5,7 @@ import {
   type InboxEmail,
   listInbox,
   markHandled,
+  readEmail,
   saveDraft,
 } from "./mailbox.ts";
 import { BadAnswer, type Decision, type Usage } from "./model.ts";
@@ -51,7 +52,7 @@ export function createAgent(
 ): Agent {
   const tries = new Map<string, number>();
 
-  async function mark(email: InboxEmail, value: string): Promise<void> {
+  async function mark(email: { id: string }, value: string): Promise<void> {
     if (!settings.dryRun) await markHandled(graph, email.id, value);
   }
 
@@ -131,14 +132,17 @@ export function createAgent(
       const since = new Date(
         now.getTime() - settings.lookbackHours * 3_600_000,
       );
-      const emails = (await listInbox(graph, since)).filter(
+      // The listing is light and covers the whole window; only new emails are read in full.
+      const fresh = (await listInbox(graph, since)).filter(
         (e) => e.handled === null,
       );
       const result = { drafted: 0, skipped: 0, failed: 0 };
       // Oldest first, so replies are drafted in the order people wrote.
-      for (const email of emails.reverse()) {
+      for (const email of fresh) {
         try {
-          result[await handle(email)] += 1;
+          const full = await readEmail(graph, email.id);
+          if (full === null) continue;
+          result[await handle(full)] += 1;
           tries.delete(email.id);
         } catch (error) {
           result.failed += 1;

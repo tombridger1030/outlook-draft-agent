@@ -11,7 +11,7 @@ import { grade } from "../eval/grade.ts";
 import type { Case } from "../eval/cases.ts";
 import { graphClient, readString } from "../src/graph.ts";
 import { loadLibrary } from "../src/library.ts";
-import { listInbox } from "../src/mailbox.ts";
+import { readInbox } from "../src/mailbox.ts";
 import { CATEGORIES, type Category, type Decision } from "../src/model.ts";
 
 /**
@@ -95,7 +95,7 @@ const graph = graphClient({
   mailbox: env("MAILBOX"),
 });
 
-const inbox = (await listInbox(graph, new Date(since), 100)).filter(
+const inbox = (await readInbox(graph, new Date(since))).filter(
   (e) => until === undefined || new Date(e.receivedAt) < new Date(until),
 );
 
@@ -117,7 +117,7 @@ type Row = {
 const rows: Row[] = [];
 for (const { file, cases } of sources) {
   for (const c of cases) {
-    const email = inbox.find((e) => e.subject.trim() === c.subject.trim());
+    const email = inbox.findLast((e) => e.subject.trim() === c.subject.trim());
     const row: Row = {
       source: file.split("/").pop() ?? file,
       case: c,

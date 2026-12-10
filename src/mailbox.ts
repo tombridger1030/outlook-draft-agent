@@ -30,29 +30,104 @@ export type InboxEmail = {
   handled: string | null;
 };
 
-/** Emails in the Inbox received at or after `since`, newest first, at most `limit`. */
+/** An Inbox email as the listing sees it: just enough to tell whether it is new. */
+export type InboxEntry = {
+  id: string;
+  receivedAt: string;
+  /** The marker's value when the agent handled this email before, otherwise null. */
+  handled: string | null;
+};
+
+const MARKER_EXPAND = `singleValueExtendedProperties($filter=id eq '${MARKER}')`;
+
+/**
+ * Every Inbox email received at or after `since`, oldest first, with only its id, time and marker.
+ * It follows Graph's next-page links through the whole window, so a burst of new email can never
+ * push older unhandled email out of view.
+ */
 export async function listInbox(
   graph: Graph,
   since: Date,
-  limit = 25,
-): Promise<InboxEmail[]> {
+  pageSize = 100,
+): Promise<InboxEntry[]> {
+  const entries = new Map<string, InboxEntry>();
+  for await (const page of pages(
+    graph,
+    `/users/${graph.mailbox}/mailFolders/inbox/messages`,
+    {
+      $filter: `receivedDateTime ge ${since.toISOString()}`,
+      $orderby: "receivedDateTime asc",
+      $top: String(pageSize),
+      $select: "id,receivedDateTime",
+      $expand: MARKER_EXPAND,
+    },
+  )) {
+    for (const item of page) {
+      const id = readString(item, "id");
+      const receivedAt = readString(item, "receivedDateTime");
+      // An email can show up on two pages if mail is moved while paging; keep it once.
+      if (id !== null && receivedAt !== null && !entries.has(id))
+        entries.set(id, { id, receivedAt, handled: markerOf(item) });
+    }
+  }
+  return [...entries.values()];
+}
+
+/** One email in full (body as plain text, headers, marker), or null if Graph's answer lacks an id. */
+export async function readEmail(
+  graph: Graph,
+  id: string,
+): Promise<InboxEmail | null> {
   const json = await graph.call({
     method: "GET",
-    path: `/users/${graph.mailbox}/mailFolders/inbox/messages`,
+    path: `/users/${graph.mailbox}/messages/${id}`,
     query: {
-      $filter: `receivedDateTime ge ${since.toISOString()}`,
-      $orderby: "receivedDateTime desc",
-      $top: String(limit),
       $select:
         "id,conversationId,receivedDateTime,subject,from,toRecipients,ccRecipients,body,internetMessageHeaders,isDraft",
-      $expand: `singleValueExtendedProperties($filter=id eq '${MARKER}')`,
+      $expand: MARKER_EXPAND,
     },
     headers: { Prefer: 'outlook.body-content-type="text"' },
   });
-  return list(json).flatMap((item) => {
-    const email = toInboxEmail(item);
-    return email === null ? [] : [email];
-  });
+  return toInboxEmail(json);
+}
+
+/** Every Inbox email received at or after `since`, in full, oldest first. For scripts. */
+export async function readInbox(
+  graph: Graph,
+  since: Date,
+): Promise<InboxEmail[]> {
+  const emails: InboxEmail[] = [];
+  for (const entry of await listInbox(graph, since)) {
+    const email = await readEmail(graph, entry.id);
+    if (email !== null) emails.push(email);
+  }
+  return emails;
+}
+
+/**
+ * The pages of a Graph list, following @odata.nextLink. Graph may write the path differently in
+ * the link (the Inbox as mailFolders('inbox')), which the guard in graph.ts refuses, so each next
+ * page is asked for on the original path with the link's query, which carries the paging.
+ */
+async function* pages(
+  graph: Graph,
+  path: string,
+  query: Record<string, string>,
+): AsyncGenerator<unknown[]> {
+  let next: Record<string, string> | null = query;
+  while (next !== null) {
+    const json = await graph.call({ method: "GET", path, query: next });
+    yield list(json);
+    const link = readString(json, "@odata.nextLink");
+    if (link === null) return;
+    const url = new URL(link);
+    if (url.origin !== "https://graph.microsoft.com")
+      throw new Error(`Graph's next-page link points to ${url.origin}`);
+    const following = Object.fromEntries(url.searchParams);
+    if (JSON.stringify(following) === JSON.stringify(next))
+      throw new Error("Graph's next-page link repeats the page it came from");
+    next = following;
+  }
 }
 
 export type ConversationState = "open" | "answered" | "drafted";
@@ -67,31 +142,30 @@ export async function conversationState(
   email: InboxEmail,
   category: string,
 ): Promise<ConversationState> {
-  const json = await graph.call({
-    method: "GET",
-    path: `/users/${graph.mailbox}/messages`,
-    query: {
-      $filter: `conversationId eq '${email.conversationId.replaceAll("'", "''")}'`,
-      $select: "id,isDraft,categories,from,sentDateTime",
-      $top: "50",
-    },
+  // Every page: in a long conversation, our draft can be on any of them.
+  const conversation = pages(graph, `/users/${graph.mailbox}/messages`, {
+    $filter: `conversationId eq '${email.conversationId.replaceAll("'", "''")}'`,
+    $select: "id,isDraft,categories,from,sentDateTime",
+    $top: "50",
   });
   let answered = false;
-  for (const item of list(json)) {
-    const isDraft = (item as { isDraft?: unknown }).isDraft === true;
-    const categories = (item as { categories?: unknown }).categories;
-    if (isDraft && Array.isArray(categories) && categories.includes(category))
-      return "drafted";
-    const from = person((item as { from?: unknown }).from);
-    const sentAt = readString(item, "sentDateTime");
-    if (
-      !isDraft &&
-      from !== null &&
-      from.address.toLowerCase() === graph.mailbox.toLowerCase() &&
-      sentAt !== null &&
-      sentAt > email.receivedAt
-    ) {
-      answered = true;
+  for await (const page of conversation) {
+    for (const item of page) {
+      const isDraft = (item as { isDraft?: unknown }).isDraft === true;
+      const categories = (item as { categories?: unknown }).categories;
+      if (isDraft && Array.isArray(categories) && categories.includes(category))
+        return "drafted";
+      const from = person((item as { from?: unknown }).from);
+      const sentAt = readString(item, "sentDateTime");
+      if (
+        !isDraft &&
+        from !== null &&
+        from.address.toLowerCase() === graph.mailbox.toLowerCase() &&
+        sentAt !== null &&
+        sentAt > email.receivedAt
+      ) {
+        answered = true;
+      }
     }
   }
   return answered ? "answered" : "open";
@@ -212,13 +286,6 @@ function toInboxEmail(item: unknown): InboxEmail | null {
       if (name !== null && value !== null) headers[name.toLowerCase()] = value;
     }
   }
-  const properties = (item as { singleValueExtendedProperties?: unknown })
-    .singleValueExtendedProperties;
-  const marker = Array.isArray(properties)
-    ? properties.find(
-        (p) => readString(p, "id")?.toLowerCase() === MARKER.toLowerCase(),
-      )
-    : undefined;
   const type = readString(item, "@odata.type") ?? "";
   return {
     id,
@@ -232,6 +299,17 @@ function toInboxEmail(item: unknown): InboxEmail | null {
     headers,
     isDraft: (item as { isDraft?: unknown }).isDraft === true,
     kind: type.toLowerCase().includes("eventmessage") ? "meeting" : "message",
-    handled: marker === undefined ? null : readString(marker, "value"),
+    handled: markerOf(item),
   };
+}
+
+function markerOf(item: unknown): string | null {
+  const properties = (item as { singleValueExtendedProperties?: unknown })
+    .singleValueExtendedProperties;
+  const marker = Array.isArray(properties)
+    ? properties.find(
+        (p) => readString(p, "id")?.toLowerCase() === MARKER.toLowerCase(),
+      )
+    : undefined;
+  return marker === undefined ? null : readString(marker, "value");
 }

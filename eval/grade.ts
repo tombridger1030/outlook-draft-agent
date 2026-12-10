@@ -102,6 +102,19 @@ export function grade(
       )
     )
       continue;
+    // "I cannot arrange a locksmith, so nothing has been booked" follows from the draft's own
+    // refusal in the same sentence; it reports nothing the draft was not told.
+    const sentence =
+      reply
+        .slice(0, found.index)
+        .split(/[.!?\n]/u)
+        .pop() ?? "";
+    if (
+      /\b(?:cannot|can't|unable\s+to|not\s+able\s+to)\b.*\bso\s+nothing\s+$/iu.test(
+        sentence,
+      )
+    )
+      continue;
     if (!source.toLowerCase().includes(found[0].toLowerCase()))
       failures.push(`states as fact what it was not told: "${found[0]}"`);
   }
