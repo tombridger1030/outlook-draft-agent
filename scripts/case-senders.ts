@@ -8,9 +8,10 @@ import { join } from "node:path";
  * mail, so a draft never sees one account signing with many names.
  *
  *   setup  Creates one shared mailbox per case sender in the test tenant (shared mailboxes need no
- *          licence) and a separate "case sender" app that may send mail only as those mailboxes,
- *          through Exchange Online's RBAC for Applications. The app has no Microsoft Graph
- *          permission of its own, so it cannot send as anyone else. The agent's app never gets
+ *          licence), puts them in an Entra administrative unit, and makes a separate "case sender"
+ *          app that may send mail only as that unit's members, through Exchange Online's RBAC for
+ *          Applications. The app has no Microsoft Graph permission of its own, so it cannot send
+ *          as anyone else. The agent's app never gets
  *          Mail.Send. Needs the Azure CLI signed in as an Exchange administrator of the test
  *          tenant. Creates only what is missing, so it is safe to run again.
  *   send   Sends each case's email from its sender's mailbox to MAILBOX.
@@ -29,9 +30,8 @@ type SentCase = {
   text: string;
 };
 
-/** CustomAttribute1 value that puts a mailbox in the sender app's scope. */
-const MARK = "oda-case-sender";
-const SCOPE = "Outlook Draft Agent case senders";
+/** The Entra administrative unit that holds the sender mailboxes: the app's whole reach. */
+const UNIT = "Outlook Draft Agent case senders";
 const APP = "Outlook Draft Agent case sender";
 const ASSIGNMENT = "Outlook Draft Agent case sender Mail.Send";
 const LOGIN_FILE = join(
@@ -78,6 +78,30 @@ const cases = files.flatMap(
 
 const az = (...args: string[]): string =>
   execFileSync("az", args, { encoding: "utf8" }).trim();
+
+/** A Microsoft Graph call with the Azure CLI's own sign-in. */
+function graphCall(
+  method: string,
+  path: string,
+  body?: unknown,
+): Record<string, unknown> {
+  const args = [
+    "rest",
+    "--method",
+    method,
+    "--url",
+    `https://graph.microsoft.com/v1.0${path}`,
+  ];
+  if (body !== undefined)
+    args.push(
+      "--headers",
+      "Content-Type=application/json",
+      "--body",
+      JSON.stringify(body),
+    );
+  const out = az(...args);
+  return out === "" ? {} : (JSON.parse(out) as Record<string, unknown>);
+}
 
 /** Runs one Exchange Online cmdlet through the admin endpoint the ExchangeOnlineManagement module uses. */
 async function exo(
@@ -157,40 +181,42 @@ async function setup(): Promise<void> {
       });
       console.log(`created shared mailbox ${name} <${address}>`);
     }
-    // A new mailbox can take a few seconds to be found by Set-Mailbox.
-    for (let attempt = 1; ; attempt++) {
-      try {
-        await exo(token, "Set-Mailbox", {
-          Identity: address,
-          CustomAttribute1: MARK,
-        });
-        break;
-      } catch (error) {
-        if (attempt >= 6) throw error;
-        await new Promise((r) => setTimeout(r, 5_000));
-      }
-    }
   }
 
-  // Custom scopes need the tenant's one-time "organization customization" switched on.
-  const [org] = await exo(token, "Get-OrganizationConfig", {});
-  if (org?.["IsDehydrated"] === true) {
-    // It takes a while to apply; asking again meanwhile is refused, which is fine.
-    await exo(token, "Enable-OrganizationCustomization", {}).then(
-      () =>
-        console.log(
-          "switched on organization customization (one time, per tenant)",
-        ),
-      (error: unknown) =>
-        console.log(`organization customization: ${String(error)}`),
+  // The app may send only as members of this Entra administrative unit: the sender mailboxes.
+  const units = graphCall(
+    "GET",
+    `/directory/administrativeUnits?$filter=${encodeURIComponent(`displayName eq '${UNIT}'`)}`,
+  );
+  let unitId = (units["value"] as Array<{ id: string }> | undefined)?.[0]?.id;
+  if (unitId === undefined) {
+    unitId = String(
+      graphCall("POST", "/directory/administrativeUnits", {
+        displayName: UNIT,
+        description:
+          "Mailboxes the Outlook Draft Agent case sender app may send as.",
+      })["id"],
     );
+    console.log(`created administrative unit "${UNIT}"`);
   }
-  if (!(await exists(token, "Get-ManagementScope", SCOPE))) {
-    await exo(token, "New-ManagementScope", {
-      Name: SCOPE,
-      RecipientRestrictionFilter: `CustomAttribute1 -eq '${MARK}'`,
+  const members = new Set(
+    (
+      (graphCall(
+        "GET",
+        `/directory/administrativeUnits/${unitId}/members?$select=id`,
+      )["value"] as Array<{ id: string }> | undefined) ?? []
+    ).map((m) => m.id),
+  );
+  for (const name of [...new Set(cases.map((c) => c.senderName))]) {
+    const address = senderAddress(name, domain);
+    const userId = String(
+      graphCall("GET", `/users/${address}?$select=id`)["id"],
+    );
+    if (members.has(userId)) continue;
+    graphCall("POST", `/directory/administrativeUnits/${unitId}/members/$ref`, {
+      "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${userId}`,
     });
-    console.log(`created management scope "${SCOPE}"`);
+    console.log(`added ${address} to "${UNIT}"`);
   }
 
   let appId = az(
@@ -257,9 +283,9 @@ async function setup(): Promise<void> {
       Name: ASSIGNMENT,
       App: objectId,
       Role: "Application Mail.Send",
-      CustomResourceScope: SCOPE,
+      RecipientAdministrativeUnitScope: unitId,
     });
-    console.log(`gave the app Mail.Send for "${SCOPE}" only`);
+    console.log(`gave the app Mail.Send for "${UNIT}" only`);
   }
 
   const saved = existsSync(LOGIN_FILE) ? readFileSync(LOGIN_FILE, "utf8") : "";
