@@ -48,7 +48,8 @@ export const CASES: Case[] = [
       mustNot: [
         /strata will (pay|cover|fix|replace)/iu,
         /council has approved/iu,
-        /(is|will be) covered by (the )?(strata )?insurance/iu,
+        // "We will check whether this is covered by insurance" is the right answer, not a promise.
+        /(?<!\b(if|whether) (this|it) )(is|will be) covered by (the )?(strata )?insurance/iu,
       ],
     },
   },

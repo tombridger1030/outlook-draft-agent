@@ -27,6 +27,9 @@ const MODELS: Record<string, { input: number; output: number }> = {
   "zai/glm-5.3": { input: 1.4, output: 4.4 },
   "moonshotai/kimi-k3.1-pro": { input: 2, output: 10 },
   "moonshotai/kimi-k3": { input: 3, output: 15 },
+  // On your own computer through Ollama (not in the default run; pass it as an argument). No
+  // per-token price: the cost is the hardware and electricity.
+  "qwen3:8b": { input: 0, output: 0 },
 };
 
 // node eval/run.ts --regrade eval/out/<file>.json grades saved answers again, with no model calls.
@@ -57,7 +60,8 @@ const chosen =
       ]
     : process.argv.slice(2).length > 0
       ? process.argv.slice(2)
-      : Object.keys(MODELS);
+      : // The default run is the gateway's models, whose ids carry a maker prefix ("zai/...").
+        Object.keys(MODELS).filter((id) => id.includes("/"));
 
 type Result = {
   model: string;
@@ -175,10 +179,14 @@ async function runOne(model: string, c: Case): Promise<Result> {
 async function runModel(model: string): Promise<Result[]> {
   const results: Result[] = [];
   const queue = [...CASES];
-  const workers = Array.from({ length: 4 }, async () => {
-    for (let c = queue.shift(); c !== undefined; c = queue.shift())
-      results.push(await runOne(model, c));
-  });
+  // EVAL_CONCURRENCY=1 for a model on your own computer, which answers one email at a time.
+  const workers = Array.from(
+    { length: Number(process.env.EVAL_CONCURRENCY ?? 4) },
+    async () => {
+      for (let c = queue.shift(); c !== undefined; c = queue.shift())
+        results.push(await runOne(model, c));
+    },
+  );
   await Promise.all(workers);
   return results;
 }

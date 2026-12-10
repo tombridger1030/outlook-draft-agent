@@ -31,7 +31,7 @@ for any office that answers a lot of email.
 5. A hidden marker on the original email records that it was handled, so nothing is drafted twice,
    a draft you deleted is not written again, and there is no database to look after.
 
-It is under 1,000 lines of TypeScript with no runtime dependencies, so it is quick to read.
+It is about 1,000 lines of TypeScript with no runtime dependencies, so it is quick to read.
 
 ## Set it up
 
@@ -83,11 +83,34 @@ Administrator** (only for step 1), and an API key for an AI model.
   model we measured costs per 1,000 emails and how often it got the answer right.
 - Microsoft: nothing extra; it uses the mailbox you already have.
 
+## Open-weight models
+
+The model this repo is set up for, DeepSeek V4.1 Flash, has open weights under the MIT licence:
+anyone may download it and run it on hardware they control instead of through a provider.
+[eval/RESULTS.md](eval/RESULTS.md) shows which of the other measured models are open too.
+
+To try the agent on a free model on your own computer, so the email text goes to no AI provider:
+
+1. Install [Ollama](https://ollama.com) and run `ollama pull qwen3:8b` (a 5.2 GB download).
+2. Stop any other copy of the agent that watches the same mailbox, then run:
+
+   ```sh
+   MODEL_BASE_URL=http://localhost:11434/v1 MODEL_API_KEY=ollama MODEL_NAME=qwen3:8b \
+     MODEL_REQUEST_EXTRA='{"reasoning_effort":"none"}' npm run start:local
+   ```
+
+   Settings given on the command line win over the env file, so nothing else changes.
+
+A model this small is much weaker. On our test emails Qwen3 8B passed 14 of 19: it once invented a
+monthly fee and once wrote "please provide your bank details" to an owner. Use it to see the agent
+work, not to draft for a real mailbox.
+
 ## Privacy
 
 The agent keeps no copy of any email. It reads an email, sends its text to the AI provider you
-chose to write the reply, and saves the draft in your own mailbox. Logs record what it did (drafted,
-skipped and why) but never the email's text or subject.
+chose to write the reply, and saves the draft in your own mailbox. With a model on your own
+computer, the text goes to no AI provider at all. Logs record what it did (drafted, skipped and
+why) but never the email's text or subject.
 
 ## For developers
 
