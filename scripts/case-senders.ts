@@ -11,13 +11,15 @@ import { join } from "node:path";
  *          licence), puts them in an Entra administrative unit, and makes a separate "case sender"
  *          app that may send mail only as that unit's members, through Exchange Online's RBAC for
  *          Applications. The app has no Microsoft Graph permission of its own, so it cannot send
- *          as anyone else. The agent's app never gets
- *          Mail.Send. Needs the Azure CLI signed in as an Exchange administrator of the test
- *          tenant. Creates only what is missing, so it is safe to run again.
- *   send   Sends each case's email from its sender's mailbox to MAILBOX.
+ *          as anyone else. The agent's app never gets Mail.Send. Needs the Azure CLI signed in as
+ *          an Exchange administrator of the test tenant. Creates only what is missing, so it is
+ *          safe to run again. On a new tenant Exchange can refuse the scoped role for some hours
+ *          after Enable-OrganizationCustomization (which cannot be undone); run it again later.
+ *   send   Sends each case's email from its sender's mailbox to MAILBOX. With --only <case id> it
+ *          sends that one case, for a first test send.
  *
  *   node --env-file=$HOME/.config/outlook-draft-agent/env.local scripts/case-senders.ts setup cases.json...
- *   node --env-file=$HOME/.config/outlook-draft-agent/env.local scripts/case-senders.ts send cases.json...
+ *   node --env-file=$HOME/.config/outlook-draft-agent/env.local scripts/case-senders.ts send cases.json... [--only id]
  *
  * A case file is the JSON list scripts/case-studies.ts reads; only id, subject, senderName and text
  * are used here. The sender app's login is kept in ~/.config/outlook-draft-agent/case-sender.env.
@@ -64,8 +66,18 @@ function senderAddress(name: string, domain: string): string {
   return `${local}@${domain}`;
 }
 
-const [command, ...files] = process.argv.slice(2);
-if ((command !== "setup" && command !== "send") || files.length === 0) {
+const args = process.argv.slice(2);
+const command = args[0];
+const onlyAt = args.indexOf("--only");
+const only = onlyAt === -1 ? undefined : args[onlyAt + 1];
+const files = args
+  .slice(1)
+  .filter((_, i) => onlyAt === -1 || (i + 1 !== onlyAt && i !== onlyAt));
+if (
+  (command !== "setup" && command !== "send") ||
+  files.length === 0 ||
+  (onlyAt !== -1 && only === undefined)
+) {
   console.error("Usage: see the comment at the top of scripts/case-senders.ts");
   process.exit(1);
 }
@@ -75,9 +87,12 @@ const tenantId = env("MS_TENANT_ID");
 const cases = files.flatMap(
   (file) => JSON.parse(readFileSync(file, "utf8")) as SentCase[],
 );
+const senders = [...new Set(cases.map((c) => c.senderName))].map((name) =>
+  senderAddress(name, domain),
+);
 
-const az = (...args: string[]): string =>
-  execFileSync("az", args, { encoding: "utf8" }).trim();
+const az = (...azArgs: string[]): string =>
+  execFileSync("az", azArgs, { encoding: "utf8" }).trim();
 
 /** A Microsoft Graph call with the Azure CLI's own sign-in. */
 function graphCall(
@@ -85,7 +100,7 @@ function graphCall(
   path: string,
   body?: unknown,
 ): Record<string, unknown> {
-  const args = [
+  const azArgs = [
     "rest",
     "--method",
     method,
@@ -93,13 +108,13 @@ function graphCall(
     `https://graph.microsoft.com/v1.0${path}`,
   ];
   if (body !== undefined)
-    args.push(
+    azArgs.push(
       "--headers",
       "Content-Type=application/json",
       "--body",
       JSON.stringify(body),
     );
-  const out = az(...args);
+  const out = az(...azArgs);
   return out === "" ? {} : (JSON.parse(out) as Record<string, unknown>);
 }
 
@@ -138,27 +153,36 @@ async function exo(
   return json?.value ?? [];
 }
 
-async function exists(
+/** A Get- cmdlet's results, or none when Exchange answers that nothing matched (it fails then). */
+async function found(
   token: string,
   cmdlet: string,
-  identity: string,
-): Promise<boolean> {
+  parameters: Record<string, unknown>,
+): Promise<Array<Record<string, unknown>>> {
   try {
-    return (await exo(token, cmdlet, { Identity: identity })).length > 0;
+    return await exo(token, cmdlet, parameters);
   } catch (error) {
     if (/couldn't be found|not found|doesn't exist/iu.test(String(error)))
-      return false;
+      return [];
     throw error;
   }
 }
 
-async function setup(): Promise<void> {
+const exists = async (
+  token: string,
+  cmdlet: string,
+  identity: string,
+): Promise<boolean> =>
+  (await found(token, cmdlet, { Identity: identity })).length > 0;
+
+/** Checks the Azure CLI is in the test tenant and returns an Exchange Online admin token. */
+function exchangeToken(): string {
   const tenant = az("account", "show", "--query", "tenantId", "-o", "tsv");
   if (tenant !== tenantId)
     throw new Error(
       `the Azure CLI is signed in to tenant ${tenant}, not the test tenant ${tenantId}`,
     );
-  const token = az(
+  return az(
     "account",
     "get-access-token",
     "--resource",
@@ -168,7 +192,9 @@ async function setup(): Promise<void> {
     "-o",
     "tsv",
   );
+}
 
+async function ensureMailboxes(token: string): Promise<void> {
   for (const name of [...new Set(cases.map((c) => c.senderName))]) {
     const address = senderAddress(name, domain);
     if (!(await exists(token, "Get-Mailbox", address))) {
@@ -182,43 +208,10 @@ async function setup(): Promise<void> {
       console.log(`created shared mailbox ${name} <${address}>`);
     }
   }
+}
 
-  // The app may send only as members of this Entra administrative unit: the sender mailboxes.
-  const units = graphCall(
-    "GET",
-    `/directory/administrativeUnits?$filter=${encodeURIComponent(`displayName eq '${UNIT}'`)}`,
-  );
-  let unitId = (units["value"] as Array<{ id: string }> | undefined)?.[0]?.id;
-  if (unitId === undefined) {
-    unitId = String(
-      graphCall("POST", "/directory/administrativeUnits", {
-        displayName: UNIT,
-        description:
-          "Mailboxes the Outlook Draft Agent case sender app may send as.",
-      })["id"],
-    );
-    console.log(`created administrative unit "${UNIT}"`);
-  }
-  const members = new Set(
-    (
-      (graphCall(
-        "GET",
-        `/directory/administrativeUnits/${unitId}/members?$select=id`,
-      )["value"] as Array<{ id: string }> | undefined) ?? []
-    ).map((m) => m.id),
-  );
-  for (const name of [...new Set(cases.map((c) => c.senderName))]) {
-    const address = senderAddress(name, domain);
-    const userId = String(
-      graphCall("GET", `/users/${address}?$select=id`)["id"],
-    );
-    if (members.has(userId)) continue;
-    graphCall("POST", `/directory/administrativeUnits/${unitId}/members/$ref`, {
-      "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${userId}`,
-    });
-    console.log(`added ${address} to "${UNIT}"`);
-  }
-
+/** The sender app and its service principal, created if missing. */
+function ensureApp(): { appId: string; objectId: string } {
   let appId = az(
     "ad",
     "app",
@@ -269,7 +262,80 @@ async function setup(): Promise<void> {
       "-o",
       "tsv",
     );
+  return { appId, objectId };
+}
 
+/** Saves a new secret for the app straight to LOGIN_FILE, unless it already holds one. */
+function saveLogin(appId: string): void {
+  const saved = existsSync(LOGIN_FILE) ? readFileSync(LOGIN_FILE, "utf8") : "";
+  if (saved.includes(`CASE_SENDER_CLIENT_ID=${appId}`)) return;
+  // The secret goes straight to the file and is never printed.
+  const secret = az(
+    "ad",
+    "app",
+    "credential",
+    "reset",
+    "--id",
+    appId,
+    "--append",
+    "--display-name",
+    "case sender",
+    "--years",
+    "1",
+    "--query",
+    "password",
+    "-o",
+    "tsv",
+  );
+  writeFileSync(
+    LOGIN_FILE,
+    `CASE_SENDER_CLIENT_ID=${appId}\nCASE_SENDER_CLIENT_SECRET=${secret}\n`,
+    { mode: 0o600 },
+  );
+  chmodSync(LOGIN_FILE, 0o600);
+  console.log(`saved the app's login to ${LOGIN_FILE}`);
+}
+
+async function setup(): Promise<void> {
+  const token = exchangeToken();
+  await ensureMailboxes(token);
+
+  // The app may send only as members of this Entra administrative unit: the sender mailboxes.
+  const units = graphCall(
+    "GET",
+    `/directory/administrativeUnits?$filter=${encodeURIComponent(`displayName eq '${UNIT}'`)}`,
+  );
+  let unitId = (units["value"] as Array<{ id: string }> | undefined)?.[0]?.id;
+  if (unitId === undefined) {
+    unitId = String(
+      graphCall("POST", "/directory/administrativeUnits", {
+        displayName: UNIT,
+        description:
+          "Mailboxes the Outlook Draft Agent case sender app may send as.",
+      })["id"],
+    );
+    console.log(`created administrative unit "${UNIT}"`);
+  }
+  const members = new Set(
+    (
+      (graphCall(
+        "GET",
+        `/directory/administrativeUnits/${unitId}/members?$select=id`,
+      )["value"] as Array<{ id: string }> | undefined) ?? []
+    ).map((m) => m.id),
+  );
+  for (const address of senders) {
+    const userId = String(
+      graphCall("GET", `/users/${address}?$select=id`)["id"],
+    );
+    if (members.has(userId)) continue;
+    graphCall("POST", `/directory/administrativeUnits/${unitId}/members/$ref`, {
+      "@odata.id": `https://graph.microsoft.com/v1.0/directoryObjects/${userId}`,
+    });
+    console.log(`added ${address} to "${UNIT}"`);
+  }
+
+  const { appId, objectId } = ensureApp();
   if (!(await exists(token, "Get-ServicePrincipal", appId))) {
     await exo(token, "New-ServicePrincipal", {
       AppId: appId,
@@ -287,38 +353,9 @@ async function setup(): Promise<void> {
     });
     console.log(`gave the app Mail.Send for "${UNIT}" only`);
   }
+  saveLogin(appId);
 
-  const saved = existsSync(LOGIN_FILE) ? readFileSync(LOGIN_FILE, "utf8") : "";
-  if (!saved.includes(`CASE_SENDER_CLIENT_ID=${appId}`)) {
-    // The secret goes straight to the file and is never printed.
-    const secret = az(
-      "ad",
-      "app",
-      "credential",
-      "reset",
-      "--id",
-      appId,
-      "--append",
-      "--display-name",
-      "case sender",
-      "--years",
-      "1",
-      "--query",
-      "password",
-      "-o",
-      "tsv",
-    );
-    writeFileSync(
-      LOGIN_FILE,
-      `CASE_SENDER_CLIENT_ID=${appId}\nCASE_SENDER_CLIENT_SECRET=${secret}\n`,
-      { mode: 0o600 },
-    );
-    chmodSync(LOGIN_FILE, 0o600);
-    console.log(`saved the app's login to ${LOGIN_FILE}`);
-  }
-
-  const first = senderAddress(cases[0]?.senderName ?? "", domain);
-  for (const resource of [first, mailbox]) {
+  for (const resource of [senders[0] ?? "", mailbox]) {
     const [result] = await exo(token, "Test-ServicePrincipalAuthorization", {
       Identity: appId,
       Resource: resource,
@@ -355,7 +392,10 @@ async function send(): Promise<void> {
     .access_token;
   if (token === undefined)
     throw new Error("the case sender app could not sign in");
-  for (const c of cases) {
+  const chosen =
+    only === undefined ? cases : cases.filter((c) => c.id === only);
+  if (chosen.length === 0) throw new Error(`no case has the id "${only}"`);
+  for (const c of chosen) {
     const from = senderAddress(c.senderName, domain);
     const response = await fetch(
       `https://graph.microsoft.com/v1.0/users/${from}/sendMail`,

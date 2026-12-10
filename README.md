@@ -174,8 +174,9 @@ model call), `text.ts` (laying out the reply), `library.ts` (the document librar
 finds each draft, grades it with the eval's checks and writes one page with the email, the draft,
 its attachments, its categories and the time it took. `scripts/case-senders.ts` sends those
 emails, each from its sender's own shared mailbox in the test tenant (shared mailboxes need no
-licence), through a separate test app that Exchange lets send only as those mailboxes. The
-agent's own app never gets Mail.Send.
+licence), through a separate test app that Exchange's RBAC for Applications lets send only as
+those mailboxes. `send --only <case id>` sends one case first, as a check. The agent's own app
+never gets Mail.Send.
 
 ## License
 

@@ -166,8 +166,11 @@ for (const { file, cases } of sources) {
     if (draft !== undefined) {
       row.draftedAt = readString(draft, "createdDateTime");
       row.webLink = readString(draft, "webLink");
+      // uniqueBody leaves out the quoted original for outside senders but not always for senders
+      // in the same tenant, so the text stops at Outlook's divider line above the quote.
       row.reply = (readString(draft.uniqueBody, "content") ?? "")
         .replaceAll("\r\n", "\n")
+        .replace(/_{10,}[\s\S]*$/u, "")
         .trim();
       row.attachments = (
         Array.isArray(draft.attachments) ? draft.attachments : []
