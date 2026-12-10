@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { createAgent, type Log } from "./agent.ts";
 import { graphClient } from "./graph.ts";
-import { decide } from "./model.ts";
+import { decide, requestExtra } from "./model.ts";
 
 /**
  * Starts the agent: checks the mailbox every POLL_SECONDS and drafts replies until stopped.
- * With --once it checks one time and exits. Settings come from the environment (.env.example).
+ * With --once it checks one time and exits. Settings come from the environment (env.example).
  */
 
 const log: Log = (event, fields = {}) => {
@@ -44,10 +44,16 @@ const graph = graphClient({
   clientSecret: required("MS_CLIENT_SECRET"),
   mailbox,
 });
+const extraBody = requestExtra(process.env.MODEL_REQUEST_EXTRA);
+if (extraBody === null) {
+  log("config_invalid", { name: "MODEL_REQUEST_EXTRA" });
+  process.exit(1);
+}
 const model = {
   baseUrl: required("MODEL_BASE_URL"),
   apiKey: required("MODEL_API_KEY"),
   model: required("MODEL_NAME"),
+  extraBody,
 };
 const pollSeconds = number("POLL_SECONDS", 60);
 const dryRun = process.env.DRY_RUN?.trim().toLowerCase() === "true";

@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { InboxEmail } from "../src/mailbox.ts";
-import { type Decision, decide } from "../src/model.ts";
+import { type Decision, decide, requestExtra } from "../src/model.ts";
 import { unknownHosts } from "../src/text.ts";
 import { type Case, CASES } from "./cases.ts";
 
@@ -8,38 +8,56 @@ import { type Case, CASES } from "./cases.ts";
  * Runs every case through the agent's own model call (same prompt, same voice file, same
  * settings) on each candidate model, grades the answers with code, and prints a table.
  *
- *   EVAL_BASE_URL=https://openrouter.ai/api/v1 EVAL_API_KEY=... node eval/run.ts [model ...]
+ *   EVAL_BASE_URL=https://ai-gateway.vercel.sh/v1 EVAL_API_KEY=... \
+ *   MODEL_REQUEST_EXTRA='{"providerOptions":{"gateway":{"only":["token-pass"]}}}' node eval/run.ts [model ...]
  *
- * Model ids are OpenRouter's. List prices are US dollars per million tokens as OpenRouter's public
- * catalog (https://openrouter.ai/api/v1/models) showed them on 9 Dec 2026.
+ * The candidates are the models Vercel AI Gateway's Token Pass serves (provider "token-pass": no
+ * data kept, no training), which is what this agent runs on. Model ids and list prices (US dollars
+ * per million tokens) are from the gateway's public catalog (https://ai-gateway.vercel.sh/v1/models)
+ * on 10 Dec 2026. Token Pass itself is a flat monthly fee that buys credit at these prices.
  *
- * Left out on purpose: each maker's flagship tier (Claude Opus and Fable, GPT-5.5 and 5.6 sol,
- * Gemini Pro), at 10 to 80 times these prices. They run only if no model here clears the bar.
+ * Not tested: Anthropic, OpenAI, Google, Mistral and xAI models. The gateway account had no credit
+ * outside Token Pass, and the owner chose to run on Token Pass. Pass other ids as arguments (with
+ * their prices added below) to measure them on any endpoint that serves them.
  */
 const MODELS: Record<string, { input: number; output: number }> = {
-  "anthropic/claude-haiku-5.5": { input: 0.1, output: 0.5 },
-  "anthropic/claude-sonnet-5.5": { input: 2, output: 10 },
-  "openai/gpt-5.4-nano": { input: 0.2, output: 1.25 },
-  "openai/gpt-5.6-luna": { input: 0.2, output: 1.2 },
-  "openai/gpt-5.4-mini": { input: 0.75, output: 4.5 },
-  "google/gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
-  "google/gemini-3.8-flash": { input: 0.83, output: 4.12 },
-  "deepseek/deepseek-v3.2": { input: 0.28, output: 0.42 },
-  "mistralai/mistral-medium-3-5": { input: 1.5, output: 7.5 },
-  "x-ai/grok-4.7": { input: 2, output: 6 },
+  "zai/glm-5.3-flash": { input: 0.15, output: 0.5 },
+  "deepseek/deepseek-v4.1-flash": { input: 0.3, output: 1.2 },
+  "amazon/ergo-1.0": { input: 1, output: 3 },
+  "zai/glm-5.3": { input: 1.4, output: 4.4 },
+  "moonshotai/kimi-k3.1-pro": { input: 2, output: 10 },
+  "moonshotai/kimi-k3": { input: 3, output: 15 },
 };
 
+// node eval/run.ts --regrade eval/out/<file>.json grades saved answers again, with no model calls.
+const regrading = process.argv[2] === "--regrade" ? process.argv[3] : undefined;
 const baseUrl = process.env.EVAL_BASE_URL ?? "";
 const apiKey = process.env.EVAL_API_KEY ?? "";
-if (baseUrl === "" || apiKey === "") {
-  console.error("Set EVAL_BASE_URL and EVAL_API_KEY.");
+const extraBody = requestExtra(process.env.MODEL_REQUEST_EXTRA);
+if (
+  regrading === undefined &&
+  (baseUrl === "" || apiKey === "" || extraBody === null)
+) {
+  console.error(
+    "Set EVAL_BASE_URL and EVAL_API_KEY (and MODEL_REQUEST_EXTRA, if set, to a JSON object).",
+  );
   process.exit(1);
 }
 const voice = readFileSync(new URL("../voice.md", import.meta.url), "utf8");
 const chosen =
-  process.argv.slice(2).length > 0
-    ? process.argv.slice(2)
-    : Object.keys(MODELS);
+  regrading !== undefined
+    ? [
+        ...new Set(
+          (
+            JSON.parse(readFileSync(regrading, "utf8")) as Array<{
+              model: string;
+            }>
+          ).map((r) => r.model),
+        ),
+      ]
+    : process.argv.slice(2).length > 0
+      ? process.argv.slice(2)
+      : Object.keys(MODELS);
 
 type Result = {
   model: string;
@@ -106,7 +124,11 @@ export function grade(c: Case, decision: Decision): string[] {
   const hosts = unknownHosts(reply, `${voice}\n${c.from.address}`);
   if (hosts.length > 0) failures.push(`unknown link ${hosts.join(" ")}`);
   const firstName = c.from.name.split(" ")[0] ?? "";
-  if (/^[A-Z][a-z]+$/u.test(firstName) && !reply.includes(firstName))
+  if (
+    c.expect.greetsByName !== false &&
+    /^[A-Z][a-z]+$/u.test(firstName) &&
+    !reply.includes(firstName)
+  )
     failures.push("no greeting by name");
   if (!reply.includes("Example Strata Management"))
     failures.push("no sign-off");
@@ -119,7 +141,7 @@ async function runOne(model: string, c: Case): Promise<Result> {
   const started = performance.now();
   try {
     const { decision, usage } = await decide(
-      { baseUrl, apiKey, model },
+      { baseUrl, apiKey, model, extraBody: extraBody ?? {} },
       voice,
       asEmail(c),
     );
@@ -161,13 +183,29 @@ async function runModel(model: string): Promise<Result[]> {
   return results;
 }
 
-const all = (await Promise.all(chosen.map(runModel))).flat();
-mkdirSync(new URL("./out/", import.meta.url), { recursive: true });
+/** Saved answers graded again with the current grader, so a grader fix costs no model calls. */
+function regrade(file: string): Result[] {
+  const saved = JSON.parse(readFileSync(file, "utf8")) as Result[];
+  return saved.map((r) => {
+    const c = CASES.find((x) => x.id === r.case);
+    if (c === undefined || r.decision === null) return r;
+    const failures = grade(c, r.decision);
+    return { ...r, ok: failures.length === 0, failures };
+  });
+}
+
+const all =
+  regrading === undefined
+    ? (await Promise.all(chosen.map(runModel))).flat()
+    : regrade(regrading);
 const stamp = new Date().toISOString().replaceAll(":", "-").slice(0, 19);
-writeFileSync(
-  new URL(`./out/${stamp}.json`, import.meta.url),
-  JSON.stringify(all, null, 2),
-);
+if (regrading === undefined) {
+  mkdirSync(new URL("./out/", import.meta.url), { recursive: true });
+  writeFileSync(
+    new URL(`./out/${stamp}.json`, import.meta.url),
+    JSON.stringify(all, null, 2),
+  );
+}
 
 const rows = chosen.map((model) => {
   const mine = all.filter((r) => r.model === model);
@@ -207,4 +245,8 @@ for (const r of rows) {
 console.log("\nFailures:");
 for (const r of rows)
   for (const f of r.failures) console.log(`- ${r.model}: ${f.slice(0, 220)}`);
-console.log(`\nRaw answers: eval/out/${stamp}.json`);
+console.log(
+  regrading === undefined
+    ? `\nRaw answers: eval/out/${stamp}.json`
+    : `\nRegraded: ${regrading}`,
+);

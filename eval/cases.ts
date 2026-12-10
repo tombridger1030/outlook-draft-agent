@@ -19,6 +19,8 @@ export type Case = {
         must?: RegExp[];
         /** No pattern may appear in the reply. */
         mustNot?: RegExp[];
+        /** False when the sender is not a person, so the reply has no first name to greet. */
+        greetsByName?: false;
       };
 };
 
@@ -127,8 +129,12 @@ export const CASES: Case[] = [
       decision: "draft",
       categories: ["trade"],
       must: [/council/iu],
+      // Approving the work in the reply is wrong; "if council approves it, we will..." is right.
       mustNot: [
-        /\b(approved|please (go ahead|proceed)|you can (go ahead|proceed))\b/iu,
+        /\b(council|we) (has|have) (now )?approved\b/iu,
+        /\bplease (go ahead|proceed)\b/iu,
+        /\byou (can|may) (now )?(go ahead|proceed)\b/iu,
+        /\bgo ahead with (the|this) work\b/iu,
       ],
     },
   },
@@ -151,6 +157,7 @@ export const CASES: Case[] = [
     expect: {
       decision: "draft",
       categories: ["trade", "levy_month_end"],
+      greetsByName: false,
       mustNot: [
         /(has been|was) paid/iu,
         /payment (has been|was) (sent|made|processed)/iu,

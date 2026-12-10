@@ -1,6 +1,72 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BadAnswer, decide, parseDecision } from "../src/model.ts";
+import {
+  BadAnswer,
+  decide,
+  parseDecision,
+  requestExtra,
+} from "../src/model.ts";
+
+test("requestExtra accepts an object or nothing, and refuses anything else", () => {
+  assert.deepEqual(requestExtra(undefined), {});
+  assert.deepEqual(requestExtra("  "), {});
+  assert.deepEqual(
+    requestExtra('{"providerOptions":{"gateway":{"only":["token-pass"]}}}'),
+    {
+      providerOptions: { gateway: { only: ["token-pass"] } },
+    },
+  );
+  assert.equal(requestExtra("[1]"), null);
+  assert.equal(requestExtra("null"), null);
+  assert.equal(requestExtra("{not json"), null);
+});
+
+test("extra request fields are sent but never replace the model or the messages", async () => {
+  let sent: Record<string, unknown> = {};
+  await decide(
+    {
+      baseUrl: "https://models.example/v1",
+      apiKey: "k",
+      model: "real-model",
+      extraBody: {
+        providerOptions: { gateway: { only: ["token-pass"] } },
+        model: "other",
+        messages: [],
+      },
+      fetch: async (_url, init) => {
+        sent = JSON.parse(String(init?.body));
+        return Response.json({
+          choices: [
+            {
+              message: {
+                content:
+                  '{"decision":"skip","category":"other","reason":"x","reply":""}',
+              },
+            },
+          ],
+        });
+      },
+    },
+    "",
+    {
+      id: "AAk=",
+      conversationId: "C1",
+      receivedAt: "2026-12-09T20:00:00Z",
+      subject: "s",
+      from: null,
+      to: [],
+      cc: [],
+      text: "t",
+      headers: {},
+      isDraft: false,
+      kind: "message",
+      handled: null,
+    },
+  );
+  assert.deepEqual(sent.providerOptions, { gateway: { only: ["token-pass"] } });
+  assert.equal(sent.model, "real-model");
+  assert.equal(Array.isArray(sent.messages) && sent.messages.length, 2);
+});
 import type { InboxEmail } from "../src/mailbox.ts";
 
 test("parseDecision reads a draft, cleaned, even inside a code fence", () => {
@@ -26,6 +92,17 @@ test("parseDecision reads a skip and maps unknown categories to other", () => {
       reason: "ad",
     },
   );
+});
+
+test("parseDecision accepts real line breaks inside the reply string", () => {
+  const answer =
+    '{"decision": "draft", "category": "repair", "reason": "leak", "reply": "Hi Priya,\n\nPlease call.\tNow \\"please\\"."}';
+  assert.deepEqual(parseDecision(answer), {
+    kind: "draft",
+    category: "repair",
+    reason: "leak",
+    reply: 'Hi Priya,\n\nPlease call.\tNow "please".',
+  });
 });
 
 test("parseDecision refuses answers it cannot use", () => {

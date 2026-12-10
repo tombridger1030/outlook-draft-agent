@@ -19,10 +19,37 @@ export type ModelSettings = {
   baseUrl: string;
   apiKey: string;
   model: string;
+  /**
+   * Extra fields for every request body, for gateways that route by them, such as Vercel AI
+   * Gateway's {"providerOptions":{"gateway":{"only":["token-pass"]}}} or OpenRouter's "provider".
+   * They can never replace the model, the messages or the token limit.
+   */
+  extraBody?: Record<string, unknown>;
   fetch?: typeof fetch;
 };
 
 export type Usage = { inputTokens: number; outputTokens: number };
+
+/**
+ * Reads the MODEL_REQUEST_EXTRA setting: empty means no extra fields, a JSON object is used as
+ * is, anything else is null (a setting error). Pure.
+ *
+ *   requestExtra('{"providerOptions":{"gateway":{"only":["token-pass"]}}}') -> that object
+ *   requestExtra("[1]") -> null
+ */
+export function requestExtra(
+  raw: string | undefined,
+): Record<string, unknown> | null {
+  if (raw === undefined || raw.trim() === "") return {};
+  try {
+    const value: unknown = JSON.parse(raw);
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Longest part of an email body the model reads. Long threads repeat themselves below this. */
 const MAX_EMAIL_CHARACTERS = 8_000;
@@ -89,6 +116,35 @@ export class BadAnswer extends Error {}
  *   parseDecision('{"decision":"skip","category":"other","reason":"newsletter","reply":""}')
  *     -> { kind: "skip", category: "other", reason: "newsletter" }
  */
+/**
+ * Escapes raw line breaks and tabs inside JSON strings. Some models write a multi-line reply with
+ * real line breaks inside the string, which strict JSON forbids. Pure.
+ *
+ *   escapeRawControls('{"a":"x\ny"}' with a real line break) -> '{"a":"x\\ny"}'
+ */
+export function escapeRawControls(json: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (const char of json) {
+    if (
+      inString &&
+      !escaped &&
+      (char === "\n" || char === "\r" || char === "\t")
+    ) {
+      out += char === "\n" ? "\\n" : char === "\r" ? "\\r" : "\\t";
+      continue;
+    }
+    if (inString && !escaped && char === "\\") escaped = true;
+    else {
+      if (!escaped && char === '"') inString = !inString;
+      escaped = false;
+    }
+    out += char;
+  }
+  return out;
+}
+
 export function parseDecision(text: string): Decision {
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
@@ -96,7 +152,7 @@ export function parseDecision(text: string): Decision {
     throw new BadAnswer("the model did not answer with JSON");
   let json: unknown;
   try {
-    json = JSON.parse(text.slice(start, end + 1));
+    json = JSON.parse(escapeRawControls(text.slice(start, end + 1)));
   } catch {
     throw new BadAnswer("the model's JSON does not parse");
   }
@@ -135,6 +191,7 @@ export async function decide(
         "content-type": "application/json",
       },
       body: JSON.stringify({
+        ...settings.extraBody,
         model: settings.model,
         messages: [
           { role: "system", content: systemPrompt(voice) },
