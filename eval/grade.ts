@@ -15,6 +15,15 @@ const NUMBER = /\d+(?:[.,:]\d+)*/gu;
  */
 const STATUS =
   /\b(?:has|have)(?:\s+not|n't)?(?:\s+yet)?\s+been\s+(?:set|scheduled|booked|decided|approved|confirmed|arranged|dispatched|sent|paid|received|processed|issued|completed|fixed|repaired|cancell?ed|reversed|waived|corrected|removed|resolved)\b|\bis\s+(?:now\s+)?scheduled\s+for\b/giu;
+/**
+ * Says the writer or the office has already done something ("I have passed your invoice to our
+ * accounting team", "we booked the elevator"). Nothing has been done when the draft is written.
+ */
+const DONE_ALREADY =
+  /\b(?:(?:i|we)(?:\s+have|'ve|\s+had)?|(?:the|our)\s+(?:office|team|accounting\s+team|property\s+manager)(?:\s+has|\s+had)?)\s+(?:already\s+|just\s+|now\s+)?(?<verb>asked|passed|forwarded|sent|booked|called|phoned|contacted|notified|inspected|arranged|scheduled|raised|flagged|spoken|spoke|emailed|reached\s+out|logged|submitted|referred|reserved|dispatched|checked|reviewed|told|informed|alerted|instructed|confirmed|requested|put\s+in|opened|filed|lodged)\b/giu;
+/** A clause that makes the next words a condition, not a claim: "once we have checked". */
+const CONDITION =
+  /\b(?:once|when|after|until|if|whether|unless|before|as\s+soon\s+as)\b/iu;
 /** Promises a trade or work: "we will have a plumber attend", "we can send a contractor". */
 const PROMISES_WORK =
   /\b(?:we|i)(?:'ll|\s+will|\s+are\s+going\s+to|\s+can)\s+(?:have|send|get|arrange|dispatch|book|schedule)\s+(?:(?:a|an|our|the|your)\s+)?(?:plumber|contractor|technician|trades?(?:person)?|electrician|restoration|crew|someone|repairs?)\b|\b(?:a|our|the)\s+(?:plumber|contractor|technician|electrician)\s+will\s+(?:attend|come|be\s+(?:sent|there|out))\b/iu;
@@ -95,6 +104,23 @@ export function grade(
       continue;
     if (!source.toLowerCase().includes(found[0].toLowerCase()))
       failures.push(`states as fact what it was not told: "${found[0]}"`);
+  }
+  const thread = `${c.subject}\n${c.text}`.toLowerCase();
+  for (const found of reply.matchAll(DONE_ALREADY)) {
+    const before = reply.slice(Math.max(0, found.index - 80), found.index);
+    if (CONDITION.test(before.split(/[.!?\n]/u).pop() ?? "")) continue;
+    // Fine when the thread shows it was done: an earlier reply says so, or the sender does
+    // ("you already booked my move").
+    const verb = (found.groups?.["verb"] ?? "").toLowerCase();
+    if (
+      thread.includes(found[0].toLowerCase()) ||
+      new RegExp(
+        `\\b(?:you|your\\s+(?:office|team))(?:\\s+have|'ve|\\s+had)?\\s+(?:already\\s+)?${verb}\\b`,
+        "u",
+      ).test(thread)
+    )
+      continue;
+    failures.push(`says the office already did something: "${found[0]}"`);
   }
   const buildings = buildingsFrom(voice);
   const building = c.building?.trim().toLowerCase();

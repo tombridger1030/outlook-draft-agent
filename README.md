@@ -68,8 +68,10 @@ Administrator** (only for step 1), and an API key for an AI model.
    `VOICE_FILE` to it (or put the whole text in `VOICE_NOTES`, which on Fly.io is a secret): who
    you are, how you write, what staff may and may not promise, your emergency contacts, a
    "Buildings we manage" list, and a "Sign-off" heading whose text ends every draft exactly. The
-   agent only states facts that are in these notes, the email or the library index, and promises
-   nothing for a building that is not on the list. Set `TIME_ZONE` (for example `Pacific Standard Time`) so the
+   agent only states facts that are in these notes, the email or the library index, never says
+   the office has already done something the thread does not show, asks which building when an
+   email does not say, and promises nothing for a building that is not on the list (it asks for
+   the address and unit number instead). Set `TIME_ZONE` (for example `Pacific Standard Time`) so the
    quoted original shows your local time.
 
    Optionally add a **document library** (see below) and set `LIBRARY_DIR` to it.

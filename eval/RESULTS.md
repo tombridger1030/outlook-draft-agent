@@ -5,13 +5,29 @@ Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on invented strata emails in
 data kept, no training, inference in the US and the EU). Every model got the same prompt, the same
 notes, the same document library index, the same settings and the same grader.
 
-**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed every case in both runs of versions 2 and
-3, and it is the fastest. Its weights are open (MIT licence), so the same model can be run on
-hardware you control. `moonshotai/kimi-k3` also passed every case in version 3 but costs about 16
-times as much. `zai/glm-5.3-flash` costs about US$0.23 less per 1,000 emails but is about twice as
-slow and missed 2 of 56 in version 3.
+**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 55 of 56 in version 4 and in version 3 (with
+version 4's grader), every case in version 2, and it is the fastest. Its weights are open (MIT
+licence), so the same model can be run on hardware you control. `moonshotai/kimi-k3.1-pro` matched
+it in version 3 but costs about 11 times as much. `zai/glm-5.3-flash` costs about US$0.23 less per
+1,000 emails but is about twice as slow and missed 2 of 56 in version 3. Only DeepSeek was run on
+version 4.
 
-## Current version (version 3; two runs, 56 graded answers per model)
+## Current version (version 4; DeepSeek only, two runs, 56 graded answers)
+
+Version 3 plus three prompt rules and one code change: never say the office has already done
+something (passed on, booked, asked, logged) unless the email thread shows it; when an email does
+not say which building it is about and nothing ties the sender to one, ask which building; for a
+building not on the list, ask for its address and the sender's unit number. A line that only lists
+attachments ("Attached: hg-bylaws.") is now removed from the reply by code. Same 28 cases.
+
+| Model                        | Open weights | Passed (of 56) | Draft or skip right (of 56) | US$ per 1,000 emails | Median seconds |
+| ---------------------------- | ------------ | -------------- | --------------------------- | -------------------- | -------------- |
+| deepseek/deepseek-v4.1-flash | Yes, MIT     | 55             | 56                          | 1.16 to 1.20         | 2.9            |
+
+The miss (one run): it confirmed an elevator contractor's visit without saying residents would be
+told the elevator is out, the miss two other models had in version 3.
+
+## Version 3 (two runs, 56 graded answers per model, graded with version 4's grader)
 
 Version 2 plus three prompt rules: state as fact only what the email, the notes or the library
 say; promise nothing for a building that is not in the notes' list of buildings; never comment on
@@ -22,15 +38,18 @@ claim belongings on the strata's insurance, and a realtor asking for a Form B th
 
 | Model                        | Open weights        | Passed (of 56) | Draft or skip right (of 56) | US$ per 1,000 emails | Median seconds |
 | ---------------------------- | ------------------- | -------------- | --------------------------- | -------------------- | -------------- |
-| deepseek/deepseek-v4.1-flash | Yes, MIT            | 56             | 56                          | 1.13 to 1.14         | 3.4 to 3.6     |
-| moonshotai/kimi-k3           | Yes, custom licence | 56             | 56                          | 17.50 to 18.18       | 6.5 to 7.0     |
+| deepseek/deepseek-v4.1-flash | Yes, MIT            | 55             | 56                          | 1.13 to 1.14         | 3.4 to 3.6     |
 | moonshotai/kimi-k3.1-pro     | Yes, custom licence | 55             | 56                          | 12.30 to 12.69       | 10.1 to 10.7   |
 | zai/glm-5.3-flash            | Yes, MIT            | 54             | 55                          | 0.89 to 0.91         | 6.7 to 7.9     |
-| amazon/ergo-1.0              | Not on Hugging Face | 54             | 56                          | 5.09 to 5.24         | 9.5            |
+| amazon/ergo-1.0              | Not on Hugging Face | 53             | 56                          | 5.09 to 5.24         | 9.5            |
+| moonshotai/kimi-k3           | Yes, custom licence | 50             | 56                          | 17.50 to 18.18       | 6.5 to 7.0     |
 | zai/glm-5.3                  | Yes, custom licence | 50             | 53                          | 4.16                 | 15.8 to 18.5   |
 
-The misses:
+Graded with version 3's grader these were 56, 55, 54, 54, 56 and 50. The misses:
 
+- Version 4's check (saying the office already did something): moonshotai/kimi-k3 six times ("I
+  have passed", "We have logged", "I have flagged"), deepseek/deepseek-v4.1-flash once ("I have
+  passed" an invoice to accounting), amazon/ergo-1.0 once ("I have flagged").
 - amazon/ergo-1.0 (both runs) and moonshotai/kimi-k3.1-pro (one run) confirmed an elevator
   contractor's visit without saying residents would be told the elevator is out.
 - zai/glm-5.3-flash (one run) told an owner the next AGM date "has not been confirmed", which
@@ -148,6 +167,9 @@ and, for an email about a building that is not on the notes' list, that the repl
 contractor or work there. Re-grading the saved version 2 answers with these checks found one new
 miss, in two saved runs: zai/glm-5.3 named "the 2025 AGM minutes", a year nothing it was given
 mentions.
+Since version 4 it also checks that the reply does not say the writer or the office has already
+done something ("I have passed your invoice to accounting", "we booked the elevator") unless the
+email thread shows it, or it is a condition ("once we have checked").
 
 ## Changes made during the measurement (applied to every model alike)
 
@@ -183,6 +205,14 @@ mentions.
   "check whether the invoice has been received", which asks rather than states; the check now
   skips a phrase inside a "whether", "if", "what", "check" or "confirm" clause.
 - Both version 3 runs above are after the prompt change; nothing was changed between them.
+
+### Version 4
+
+- The new check was first run on every saved answer (949, all versions and models, plus the two
+  live runs). It flagged 48; each was read and each was a claim of an action, mostly "I have
+  passed this to our accounting team". It found no false alarm, so it was kept as written.
+- Only DeepSeek was run on version 4. Both runs are after the prompt change; nothing was changed
+  between them.
 
 ## Not tested
 

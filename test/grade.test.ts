@@ -94,3 +94,32 @@ test("promising work at a building that is not the firm's is a failure", () => {
     [],
   );
 });
+
+test("saying the office already did something is a failure unless the thread shows it", () => {
+  assert.deepEqual(
+    check(
+      "Has invoice 88 been approved?",
+      "I have passed the invoice to our accounting team.",
+    ),
+    ['says the office already did something: "I have passed"'],
+  );
+  assert.deepEqual(
+    check("Can you book the elevator?", "We booked the elevator for you."),
+    ['says the office already did something: "We booked"'],
+  );
+  // What the office will do, a condition, or something the sender says was done.
+  assert.deepEqual(
+    check(
+      "Has invoice 88 been approved?",
+      "We will pass the invoice to our accounting team. Once we have checked, we will write.",
+    ),
+    [],
+  );
+  assert.deepEqual(
+    check(
+      "Thanks, you already booked my move. Can I change the time?",
+      "We booked your move, and the office will see whether the time can change.",
+    ),
+    [],
+  );
+});

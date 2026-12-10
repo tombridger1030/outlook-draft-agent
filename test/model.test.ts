@@ -288,5 +288,11 @@ test("the prompt holds the rules on unsupported facts, other buildings and the s
     /State as fact only what the email, the firm's notes or the document library say/u,
   );
   assert.match(prompt, /building that is not on that list, promise nothing/u);
+  assert.match(prompt, /the building's address and the sender's unit number/u);
+  assert.match(
+    prompt,
+    /Never say that you or the office have already done something/u,
+  );
+  assert.match(prompt, /ask which building or strata plan it is about/u);
   assert.match(prompt, /Never comment on the sender's name or email address/u);
 });

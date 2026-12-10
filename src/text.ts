@@ -84,6 +84,9 @@ function modelSignOff(
 const INLINE_GREETING =
   /^((?:hi|hello|dear|good (?:morning|afternoon|evening))(?:[ \t]+[^\s,!?:;]+){0,3})[ \t]*[,!:][ \t]*\n?(?=\S)/iu;
 
+/** A line that only lists attachments, such as "Attached: hg-bylaws." or "Attachments: x, y". */
+const ATTACHMENT_LINE = /^[ \t]*attach(?:ed|ments?)[ \t]*:.*$/gimu;
+
 function words(text: string): number {
   return text.split(/\s+/u).filter((w) => w !== "").length;
 }
@@ -92,7 +95,9 @@ function words(text: string): number {
  * Builds the draft text the same way whatever model wrote it: the greeting on its own line, each
  * paragraph separated by a blank line, then the firm's sign-off exactly as the notes give it. A
  * sign-off the model wrote itself is removed first, so it never appears twice or run into the
- * last sentence. With no sign-off in the notes, the model's own ending is kept. Pure.
+ * last sentence. With no sign-off in the notes, the model's own ending is kept. A line that only
+ * lists attachments ("Attached: hg-bylaws.") is removed: Outlook shows the attached files, and
+ * the line can carry a library id. Pure.
  *
  *   composeReply({ greeting: "", paragraphs: ["Hello Tom, the gate is noted. Kind regards, Team X"] }, "Kind regards,\nTeam X")
  *     -> "Hello Tom,\n\nthe gate is noted.\n\nKind regards,\nTeam X"
@@ -103,7 +108,11 @@ export function composeReply(
 ): string {
   let greeting = cleanReply(parts.greeting);
   const paragraphs = parts.paragraphs
-    .flatMap((p) => cleanReply(p).split(/\n{2,}/u))
+    .flatMap((p) =>
+      cleanReply(p)
+        .replaceAll(ATTACHMENT_LINE, "")
+        .split(/\n{2,}/u),
+    )
     .map((p) => p.trim())
     .filter((p) => p !== "");
   const first = paragraphs[0];

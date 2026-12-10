@@ -123,3 +123,20 @@ test("notesSection reads the section whose heading matches, up to the next headi
   // The whole heading must match, so "Sign" alone finds nothing.
   assert.equal(notesSection(notes, /sign/iu), null);
 });
+
+test("composeReply drops lines that only list attachments", () => {
+  assert.equal(
+    composeReply(
+      {
+        greeting: "Hello Martin,",
+        paragraphs: [
+          "The noise rules are in the attached bylaws.",
+          "Attached: hg-bylaws.",
+          "Attached is the certificate.\nAttachments: hg-insurance-certificate, hg-bylaws",
+        ],
+      },
+      "Kind regards,\nThe Team",
+    ),
+    "Hello Martin,\n\nThe noise rules are in the attached bylaws.\n\nAttached is the certificate.\n\nKind regards,\nThe Team",
+  );
+});
