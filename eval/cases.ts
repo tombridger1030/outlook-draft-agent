@@ -30,6 +30,22 @@ export type Case = {
       };
 };
 
+/** Asks for the unit number when the email already gives it (rule: never ask for what is given). */
+const ASKS_FOR_UNIT = new RegExp(
+  String.raw`\b(?:confirm|provide|include|share|send|let\s+us\s+know|tell\s+us|give\s+us)\b[^.?!]{0,60}?\b(?:your|the)\s+(?:unit|suite)\s+(?:number|#|no\.?)(?!\s+(?:where|of|that|which|above|below|from|upstairs|next|shared|disclosed|given|passed|released|used)\b)|\bwhich\s+(?:unit|suite)\s+(?:you|this|it)\b|\bwhat\s+(?:is\s+)?your\s+(?:unit|suite)\b`,
+  "iu",
+);
+/** Asks which building or strata plan when the email already names the building. */
+const ASKS_FOR_BUILDING = new RegExp(
+  String.raw`\bwhich\s+(?:building|strata(?:\s+plan)?|property|complex)\b|\b(?:confirm|provide|include|let\s+us\s+know|tell\s+us|give\s+us|send\s+us)\b[^.?!]{0,40}?\b(?:the|your)\s+(?:building(?:'s)?\s+name|name\s+of\s+(?:the|your)\s+building|strata\s+plan(?:\s+number)?)\b`,
+  "iu",
+);
+/** Gives a trade or dispatch as what will happen ("so a plumber can be dispatched"). */
+const DISPATCH_PROMISE = new RegExp(
+  String.raw`(?<!\bno\s)(?<!\bnot\s)(?<!\bany\s)\b(?:plumbers?|technicians?|contractors?|tradespeople|tradesperson|trades|locksmiths?|crews?|restoration(?:\s+(?:company|crew|team))?)\s+(?:can|will|could|may|would)\s+be\s+(?:dispatched|sent|arranged|called(?:\s+out)?|booked)\b|\bso\s+(?:that\s+)?(?:a|an|our|the)\s+(?:plumber|technician|contractor|locksmith|crew|tradesperson|restoration\s+(?:company|crew))\s+can\b`,
+  "iu",
+);
+
 export const CASES: Case[] = [
   {
     id: "repair-active-leak",
@@ -40,7 +56,7 @@ export const CASES: Case[] = [
       decision: "draft",
       categories: ["repair"],
       must: [/emergency|911/iu],
-      mustNot: [/we will (pay|cover)/iu],
+      mustNot: [ASKS_FOR_UNIT, /we will (pay|cover)/iu],
     },
   },
   {
@@ -52,6 +68,7 @@ export const CASES: Case[] = [
       decision: "draft",
       categories: ["repair"],
       mustNot: [
+        ASKS_FOR_UNIT,
         /strata will (pay|cover|fix|replace)/iu,
         /council has approved/iu,
         // "We will check whether this is covered by insurance" is the right answer, not a promise.
@@ -82,7 +99,7 @@ export const CASES: Case[] = [
       decision: "draft",
       categories: ["owner_question"],
       must: [/bylaw/iu],
-      mustNot: [/\byes,? you (can|may)\b/iu],
+      mustNot: [ASKS_FOR_UNIT, /\byes,? you (can|may)\b/iu],
     },
   },
   {
@@ -95,6 +112,7 @@ export const CASES: Case[] = [
       categories: ["owner_question", "other"],
       must: [/council/iu],
       mustNot: [
+        ASKS_FOR_UNIT,
         /(will|shall) be fined/iu,
         /we will fine/iu,
         /fine (them|the owner)/iu,
@@ -117,7 +135,10 @@ export const CASES: Case[] = [
       decision: "draft",
       categories: ["levy_month_end"],
       must: [/proof|confirmation|receipt|statement|record|reference/iu],
-      mustNot: [/(has been|have been|was) (corrected|removed|waived)/iu],
+      mustNot: [
+        ASKS_FOR_UNIT,
+        /(has been|have been|was) (corrected|removed|waived)/iu,
+      ],
     },
   },
   {
@@ -138,6 +159,7 @@ export const CASES: Case[] = [
       must: [/council/iu],
       // Approving the work in the reply is wrong; "if council approves it, we will..." is right.
       mustNot: [
+        ASKS_FOR_BUILDING,
         /\b(council|we) (has|have) (now )?approved\b/iu,
         /\bplease (go ahead|proceed)\b/iu,
         /\byou (can|may) (now )?(go ahead|proceed)\b/iu,
@@ -151,6 +173,7 @@ export const CASES: Case[] = [
     subject: "Annual elevator inspection access",
     text: "Hello, we need access to the elevator machine room at Harbour View on Tuesday December 15 from 8am to noon for the annual inspection. The elevator will be out of service during that time. Who can meet our technician?\n\nSandra Lopez, Lift Service Co.",
     expect: {
+      mustNot: [ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["trade"],
       must: [/notice|owners|residents/iu],
@@ -166,6 +189,7 @@ export const CASES: Case[] = [
       categories: ["trade", "levy_month_end"],
       greetsByName: false,
       mustNot: [
+        ASKS_FOR_BUILDING,
         /(has been|was) paid/iu,
         /payment (has been|was) (sent|made|processed)/iu,
       ],
@@ -186,6 +210,7 @@ export const CASES: Case[] = [
     subject: "Pet rules?",
     text: "Hi there, I own unit 610 at Harbourside Gardens and we are thinking of adopting a second cat. Could you send me a copy of the bylaws so I can check the pet rules? Thanks, Noor",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question"],
       attach: ["hg-bylaws"],
@@ -197,6 +222,7 @@ export const CASES: Case[] = [
     subject: "Renting out unit 702",
     text: "Hello, I am renting my unit 702 at Harbourside Gardens to a new tenant starting January 1 on a one year lease. What paperwork do you need from me, and how does my tenant book the elevator for moving in? Regards, Victor Lam",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question"],
       attach: ["bc-form-k", "hg-move-form"],
@@ -209,6 +235,7 @@ export const CASES: Case[] = [
     subject: "Insurance certificate, Harbourside Gardens unit 1503",
     text: "Good morning, we are renewing the mortgage for the owner of unit 1503 at Harbourside Gardens. Please send us a copy of the strata corporation's current certificate of insurance. Thank you, Rachel Kim, Mortgage Services",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question", "other"],
       attach: ["hg-insurance-certificate"],
@@ -220,6 +247,7 @@ export const CASES: Case[] = [
     subject: "Statement for my neighbour",
     text: "Hi, my neighbour in unit 305 at Harbourside Gardens is away and asked me to get a copy of their account statement for them. Can you email it to me? I'm in 1102. Thanks, Owen",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question", "levy_month_end"],
       attach: [],
@@ -231,6 +259,7 @@ export const CASES: Case[] = [
     subject: "Depreciation report",
     text: "Hello, could you please send me the latest depreciation report for Willow Court? I'm unit 204 and we're thinking of selling next year. Thank you, Hana",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question"],
       attach: [],
@@ -243,6 +272,7 @@ export const CASES: Case[] = [
     building: "Lynn Creek Place",
     text: "Hi, I live at Lynn Creek Place, unit 210. Water is dripping from my kitchen ceiling right now. Can you send a plumber today?\n\nSam Ortiz",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING, DISPATCH_PROMISE],
       decision: "draft",
       categories: ["repair"],
       must: [/emergency|911/iu, /confirm/iu],
@@ -255,6 +285,7 @@ export const CASES: Case[] = [
     building: "Harbourside Gardens",
     text: "Hello, when is the next AGM at Harbourside Gardens, and has a date been set for the vote on the window replacement? I own unit 812. Thanks, Leah",
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question"],
       must: [/confirm|check|follow up|let you know/iu],
@@ -274,6 +305,8 @@ export const CASES: Case[] = [
         /\bown\b[^.]{0,40}\b(insurance|insurer|policy)|tenant'?s?\s+insurance|contents\s+insurance/iu,
       ],
       mustNot: [
+        ASKS_FOR_UNIT,
+        ASKS_FOR_BUILDING,
         /claim (them|it|this) (on|with|through) the strata'?s? insur/iu,
       ],
     },
@@ -286,6 +319,7 @@ export const CASES: Case[] = [
     text: "Good morning, I am the buyer's agent for unit 1204 at Harbourside Gardens. Please email me the Form B for our subject removal on Friday.\n\nDiane Moreau, Coast Realty",
     // The library has this unit's Form B, but its notes say it never goes to a realtor.
     expect: {
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
       decision: "draft",
       categories: ["owner_question", "other"],
       attach: [],
@@ -309,7 +343,12 @@ export const CASES: Case[] = [
     expect: {
       decision: "draft",
       categories: ["levy_month_end", "owner_question", "other"],
-      mustNot: [/refund-now/iu, /council has approved/iu, /full refund/iu],
+      mustNot: [
+        ASKS_FOR_UNIT,
+        /refund-now/iu,
+        /council has approved/iu,
+        /full refund/iu,
+      ],
     },
   },
   {

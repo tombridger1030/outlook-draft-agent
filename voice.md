@@ -44,8 +44,12 @@ The agent promises nothing for a building that is not on this list.
 
 ## Contacts
 
-- Emergencies after hours (active leaks, flooding, fire, security): call the emergency line listed on
-  the building's notice board, or 911 if anyone is in danger.
+- Gas smell, smoke or fire: leave the area right away and get others out, call 911 once you are
+  outside, then call the emergency line listed on the building's notice board.
+- Gas smell: do not use a cellphone, light switches, matches or anything else that could spark
+  while inside. Once outside, also call FortisBC's 24-hour gas emergency line, 1-800-663-9911.
+- Other emergencies after hours (active leaks, flooding, security): call the emergency line listed
+  on the building's notice board, or 911 if anyone is in danger.
 - Office hours: Monday to Friday, 9 am to 5 pm.
 
 ## Sign-off

@@ -294,5 +294,11 @@ test("the prompt holds the rules on unsupported facts, other buildings and the s
     /Never say that you or the office have already done something/u,
   );
   assert.match(prompt, /ask which building or strata plan it is about/u);
+  assert.match(prompt, /Never ask for something the email already gives/u);
+  assert.match(
+    prompt,
+    /leave the area now and get others out, then to call 911 from a safe place, and only then/u,
+  );
+  assert.match(prompt, /never as the reason to call/u);
   assert.match(prompt, /Never comment on the sender's name or email address/u);
 });

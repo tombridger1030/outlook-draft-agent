@@ -23,6 +23,9 @@ import { CATEGORIES, type Category, type Decision } from "../src/model.ts";
  *     --since 2026-12-10T08:00:00Z --notes firm-notes.md --sign-off "Firm Ltd." \
  *     --out ../proof/run --cases my-cases.json --cases other-cases.json [--serve 8787]
  *
+ * --until <time> leaves out email received at or after that time, so an earlier run can be graded
+ * again after a later one (with DRAFT_CATEGORY set to the category its drafts were renamed to).
+ *
  * A case file is a JSON list of { id, subject, senderName, building, text, expect: { decision,
  * categories, attach, attachAlso, mustInclude, mustNot, note } }; the patterns are regular
  * expressions as strings, matched case-insensitively, and building is the building the email is
@@ -55,6 +58,7 @@ const option = (name: string): string[] =>
       : [],
   );
 const since = option("since")[0];
+const until = option("until")[0];
 const notesFile = option("notes")[0];
 const signOff = option("sign-off")[0];
 const out = option("out")[0];
@@ -91,7 +95,9 @@ const graph = graphClient({
   mailbox: env("MAILBOX"),
 });
 
-const inbox = await listInbox(graph, new Date(since), 100);
+const inbox = (await listInbox(graph, new Date(since), 100)).filter(
+  (e) => until === undefined || new Date(e.receivedAt) < new Date(until),
+);
 
 type Row = {
   source: string;
@@ -264,7 +270,14 @@ const passed = rows.filter((r) => r.failures.length === 0).length;
 const times = rows
   .flatMap((r) => (r.seconds === null ? [] : [r.seconds]))
   .sort((a, b) => a - b);
-const median = times.length === 0 ? null : times[Math.floor(times.length / 2)];
+// With an even count, the median is the mean of the two middle times.
+const middle = Math.floor(times.length / 2);
+const median =
+  times.length === 0
+    ? null
+    : times.length % 2 === 1
+      ? (times[middle] ?? null)
+      : ((times[middle - 1] ?? 0) + (times[middle] ?? 0)) / 2;
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Outlook Draft Agent: live case studies</title>
 <style>
@@ -281,7 +294,7 @@ img{max-width:100%;border:1px solid #ddd;border-radius:8px;margin-top:12px}a{col
 </style></head><body>
 <header><h1>Outlook Draft Agent: live case studies</h1>
 <p>Each email below was sent to the test mailbox as real email and drafted by the deployed agent, with no human step. Graded by code against what each case's author said a good reply does.</p>
-<p><b>${passed} of ${rows.length} passed.</b> Median time from arrival to draft: ${median === null || median === undefined ? "n/a" : `${median.toFixed(0)} s`}.</p></header>
+<p><b>${passed} of ${rows.length} passed.</b> Median time from arrival to draft: ${median === null ? "n/a" : `${median.toFixed(1)} s`}.</p></header>
 ${rows
   .map(
     (r) => `<section class="case" id="${esc(r.case.id)}">

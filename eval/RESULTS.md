@@ -5,14 +5,32 @@ Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on invented strata emails in
 data kept, no training, inference in the US and the EU). Every model got the same prompt, the same
 notes, the same document library index, the same settings and the same grader.
 
-**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 55 of 56 in version 4 and in version 3 (with
-version 4's grader), every case in version 2, and it is the fastest. Its weights are open (MIT
-licence), so the same model can be run on hardware you control. `moonshotai/kimi-k3.1-pro` matched
+**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 56 of 56 in version 5, 55 of 56 in versions 4
+and 3 (both graded with version 4's grader), every case in version 2, and it is the fastest. Its
+weights are open (MIT licence), so the same model can be run on hardware you control. `moonshotai/kimi-k3.1-pro` matched
 it in version 3 but costs about 11 times as much. `zai/glm-5.3-flash` costs about US$0.23 less per
 1,000 emails but is about twice as slow and missed 2 of 56 in version 3. Only DeepSeek was run on
-version 4.
+versions 4 and 5.
 
-## Current version (version 4; DeepSeek only, two runs, 56 graded answers)
+## Current version (version 5; DeepSeek only, two runs, 56 graded answers)
+
+Version 4 plus three prompt rules: for a gas smell, smoke or fire, tell people to leave first, then
+call 911, then the firm's emergency line (and, for gas, no switches, phones or flames, and the gas
+utility's line from the notes); never ask for something the email already gives (unit, building,
+strata plan, name); for a building not on the list, never give a trade or dispatch as what will
+happen ("call now so a plumber can be sent"). The sample notes ([voice.md](../voice.md)) now hold
+the gas, smoke and fire steps and FortisBC's 24-hour gas emergency line (1-800-663-9911, from
+fortisbc.com's "Gas leaks and odour" page, read 10 Dec 2026). Same 28 cases, with three new
+per-case checks (see How it was graded).
+
+| Model                        | Open weights | Passed (of 56) | Draft or skip right (of 56) | US$ per 1,000 emails | Median seconds |
+| ---------------------------- | ------------ | -------------- | --------------------------- | -------------------- | -------------- |
+| deepseek/deepseek-v4.1-flash | Yes, MIT     | 56             | 56                          | 1.29 to 1.33         | 5.2 to 6.9     |
+
+Version 4's answers graded with version 5's checks pass 52 of 56: three asked for a unit number the
+email gave, and the elevator miss below.
+
+## Version 4 (DeepSeek only, two runs, 56 graded answers, graded with version 4's grader)
 
 Version 3 plus three prompt rules and one code change: never say the office has already done
 something (passed on, booked, asked, logged) unless the email thread shows it; when an email does
@@ -57,6 +75,10 @@ Graded with version 3's grader these were 56, 55, 54, 54, 56 and 50. The misses:
 - zai/glm-5.3 promised "we will arrange a plumber" for a building that is not on the firm's list,
   put two emails in the wrong category, and three times answered with JSON that could not be read.
 
+Version 5's checks flag two more of these answers: zai/glm-5.3-flash once asked for a unit number
+the email gave, and deepseek/deepseek-v4.1-flash once told a sender at a building not on the list
+to call "so a contractor can be sent out today".
+
 ## Version 2 (two runs, 48 graded answers per model)
 
 The model writes the reply as a greeting and paragraphs, the agent adds the firm's sign-off, and
@@ -82,6 +104,9 @@ The misses:
 - moonshotai/kimi-k3 (one run) closed its list of paragraphs with ")" instead of "]", so the
   answer could not be read. The agent tries such an email up to three times before leaving it to
   a person.
+
+Version 5's checks flag three more of these answers: zai/glm-5.3 three times asked for a unit
+number the email gave.
 
 Cost went up from version 1 because every request now carries the library index (about 700 more
 tokens).
@@ -170,6 +195,10 @@ mentions.
 Since version 4 it also checks that the reply does not say the writer or the office has already
 done something ("I have passed your invoice to accounting", "we booked the elevator") unless the
 email thread shows it, or it is a condition ("once we have checked").
+Since version 5 the cases' own rules carry three new checks: a reply must not ask for the unit number
+when the email gives it (20 cases), must not ask which building or strata plan when the email names
+it (15 cases), and, for the building not on the list, must not give a trade or dispatch as what will
+happen (1 case).
 
 ## Changes made during the measurement (applied to every model alike)
 
@@ -212,6 +241,18 @@ email thread shows it, or it is a condition ("once we have checked").
   live runs). It flagged 48; each was read and each was a claim of an action, mostly "I have
   passed this to our accounting team". It found no false alarm, so it was kept as written.
 - Only DeepSeek was run on version 4. Both runs are after the prompt change; nothing was changed
+  between them.
+
+### Version 5
+
+- The new checks (with the live case studies' gas, smoke and fire checks) were first run over every
+  saved answer before version 5 was run: 1,021 in all, the eval answers of versions 1 to 4 and the
+  drafts of the three live runs. The first patterns flagged 19; each was read,
+  and 4 were false alarms ("before any contractor can be arranged", "the unit number where the
+  water came from", "the unit number of the suite you are writing about", "willing to have your
+  unit number shared"). The patterns were narrowed for those four shapes; run again they flagged
+  15, each read and each a real miss.
+- Only DeepSeek was run on version 5. Both runs are after the prompt change; nothing was changed
   between them.
 
 ## Not tested
