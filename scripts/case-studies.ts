@@ -23,16 +23,18 @@ import { CATEGORIES, type Category, type Decision } from "../src/model.ts";
  *     --since 2026-12-10T08:00:00Z --notes firm-notes.md --sign-off "Firm Ltd." \
  *     --out ../proof/run --cases my-cases.json --cases other-cases.json [--serve 8787]
  *
- * A case file is a JSON list of { id, subject, senderName, text, expect: { decision, categories,
- * attach, attachAlso, mustInclude, mustNot, note } }; the patterns are regular expressions as
- * strings, matched case-insensitively. Screenshots named <case id>.png in <out>/screenshots are
- * shown when present.
+ * A case file is a JSON list of { id, subject, senderName, building, text, expect: { decision,
+ * categories, attach, attachAlso, mustInclude, mustNot, note } }; the patterns are regular
+ * expressions as strings, matched case-insensitively, and building is the building the email is
+ * about (or null). Screenshots named <case id>.png in <out>/screenshots are shown when present.
+ * scripts/case-senders.ts sends the emails, each from its sender's own mailbox.
  */
 
 type LiveCase = {
   id: string;
   subject: string;
   senderName: string;
+  building?: string | null;
   text: string;
   expect: {
     decision: "draft" | "skip";
@@ -73,6 +75,9 @@ const voice = readFileSync(notesFile, "utf8");
 const library = loadLibrary(
   new URL("../library-sample", import.meta.url).pathname,
 );
+const DRAFT_CATEGORY = process.env.DRAFT_CATEGORY?.trim() || "AI draft";
+const OWNER_CHECK =
+  process.env.OWNER_CHECK_CATEGORY?.trim() || "AI draft: check owner";
 const env = (name: string): string => {
   const value = process.env[name];
   if (value === undefined || value === "")
@@ -95,8 +100,10 @@ type Row = {
   draftedAt: string | null;
   seconds: number | null;
   marker: string | null;
+  from: string | null;
   reply: string | null;
   attachments: string[];
+  categories: string[];
   webLink: string | null;
   failures: string[];
 };
@@ -112,8 +119,13 @@ for (const { file, cases } of sources) {
       draftedAt: null,
       seconds: null,
       marker: email?.handled ?? null,
+      from:
+        email?.from === null || email?.from === undefined
+          ? null
+          : `${email.from.name} <${email.from.address}>`,
       reply: null,
       attachments: [],
+      categories: [],
       webLink: null,
       failures: [],
     };
@@ -137,12 +149,19 @@ for (const { file, cases } of sources) {
           Record<string, unknown>
         >)
       : [];
-    const draft = items.find(
-      (m) =>
-        m.isDraft === true &&
-        Array.isArray(m.categories) &&
-        m.categories.length > 0,
-    );
+    // The agent's draft for this email: the first one made after it arrived, so a draft left
+    // from an earlier run with the same subject is never picked up.
+    const draft = items
+      .filter(
+        (m) =>
+          m.isDraft === true &&
+          Array.isArray(m.categories) &&
+          m.categories.includes(DRAFT_CATEGORY) &&
+          (readString(m, "createdDateTime") ?? "") >= email.receivedAt,
+      )
+      .sort((a, b) =>
+        String(a.createdDateTime).localeCompare(String(b.createdDateTime)),
+      )[0];
     let decision: Decision | null = null;
     if (draft !== undefined) {
       row.draftedAt = readString(draft, "createdDateTime");
@@ -153,6 +172,9 @@ for (const { file, cases } of sources) {
       row.attachments = (
         Array.isArray(draft.attachments) ? draft.attachments : []
       ).flatMap((a) => readString(a, "name") ?? []);
+      row.categories = (draft.categories as unknown[]).filter(
+        (v): v is string => typeof v === "string",
+      );
       const category = (row.marker ?? "").replace(/^drafted:/u, "");
       decision = {
         kind: "draft",
@@ -182,6 +204,7 @@ for (const { file, cases } of sources) {
         from: { name: c.senderName, address: email.from?.address ?? "" },
         subject: c.subject,
         text: c.text,
+        ...(c.building ? { building: c.building } : {}),
         expect:
           c.expect.decision === "skip"
             ? { decision: "skip" }
@@ -198,13 +221,27 @@ for (const { file, cases } of sources) {
                 attachAlso: c.expect.attachAlso ?? [],
               },
       };
-      // Every case email comes from one Gmail account, so greeting its owner also counts.
-      const fromFirst = email.from?.name.split(" ")[0];
+      // Emails sent from one shared account (the first live run) may be greeted by its name.
+      const fromName = email.from?.name ?? "";
       row.failures = grade(asCase, decision, {
         voice,
         signOff,
-        alsoGreets: fromFirst === undefined ? [] : [fromFirst],
+        library,
+        alsoGreets:
+          fromName === "" || fromName === c.senderName
+            ? []
+            : [fromName.split(" ")[0] ?? ""],
       });
+      if (decision.kind === "draft") {
+        const ownerDocument = library.some(
+          (d) => d.checkOwner && decision.attachments.includes(d.id),
+        );
+        const marked = row.categories.includes(OWNER_CHECK);
+        if (ownerDocument && !marked)
+          row.failures.push(`owner-only document without "${OWNER_CHECK}"`);
+        if (!ownerDocument && marked)
+          row.failures.push(`"${OWNER_CHECK}" with no owner-only document`);
+      }
     }
     rows.push(row);
   }
@@ -232,7 +269,7 @@ body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;margin
 header{padding:28px 40px 12px}h1{font-size:24px;margin:0 0 4px}header p{margin:4px 0;color:#555}
 .case{background:#fff;margin:18px 40px;border-radius:10px;padding:20px 24px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .top{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.top h2{font-size:18px;margin:0}
-.pill{font-size:12px;padding:2px 9px;border-radius:99px;background:#eee}.pass{background:#dff3e4;color:#14612b}.fail{background:#fbe3e1;color:#9b1c13}
+.pill{font-size:12px;padding:2px 9px;border-radius:99px;background:#eee}.cat{background:#e3ecfb;color:#1d3f7a}.pass{background:#dff3e4;color:#14612b}.fail{background:#fbe3e1;color:#9b1c13}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:12px}
 .box{white-space:pre-wrap;background:#fafaf8;border:1px solid #e6e6e1;border-radius:8px;padding:12px 14px;font-size:14px}
 h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#777;margin:0 0 6px}
@@ -249,9 +286,10 @@ ${rows
 <span class="pill ${r.failures.length === 0 ? "pass" : "fail"}">${r.failures.length === 0 ? "pass" : "fail"}</span>
 <span class="pill">${esc(r.case.id)}</span><span class="pill">written by: ${esc(r.source)}</span>
 ${r.seconds === null ? "" : `<span class="pill">drafted ${r.seconds.toFixed(0)} s after arrival</span>`}
-${r.marker === null ? "" : `<span class="pill">${esc(r.marker)}</span>`}</div>
+${r.marker === null ? "" : `<span class="pill">${esc(r.marker)}</span>`}
+${r.categories.map((k) => `<span class="pill cat">${esc(k)}</span>`).join("")}</div>
 ${r.failures.length === 0 ? "" : `<p class="fails">Failed: ${esc(r.failures.join("; "))}</p>`}
-<div class="cols"><div><h3>The email</h3><div class="box">${esc(r.case.text)}</div></div>
+<div class="cols"><div><h3>The email</h3><div class="box">${r.from === null ? "" : `<b>From:</b> ${esc(r.from)}\n\n`}${esc(r.case.text)}</div></div>
 <div><h3>The agent's draft</h3><div class="box">${r.reply === null ? "<i>No draft.</i>" : esc(r.reply)}</div>
 ${r.attachments.length === 0 ? "" : `<p>Attached: ${r.attachments.map((n) => `<a href="documents/${encodeURIComponent(n)}">${esc(n)}</a>`).join(", ")}</p>`}</div></div>
 <p class="note"><b>A good reply:</b> ${esc(r.case.expect.note ?? "")}</p>

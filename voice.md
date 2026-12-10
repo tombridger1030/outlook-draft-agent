@@ -26,6 +26,21 @@ residential strata corporations on behalf of their strata councils.
   request and say we will send it or reply with next steps.
 - Payment questions: we confirm we received the question and that our accounting team will check
   the owner's account. We never state a balance or amount unless the email states it.
+- The strata corporation's insurance covers the buildings and common property, not anyone's
+  belongings. Owners and tenants insure their own contents, so damage to a resident's belongings
+  goes to their own insurer.
+
+## Buildings we manage
+
+The agent promises nothing for a building that is not on this list.
+
+- Harbourside Gardens
+- Maple Court
+- Maple Terrace
+- Willow Court
+- Cedar Gardens
+- Harbour View
+- Bayview Terrace
 
 ## Contacts
 

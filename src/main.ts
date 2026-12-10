@@ -91,6 +91,8 @@ const agent = createAgent(
   {
     lookbackHours: number("LOOKBACK_HOURS", 24),
     category: process.env.DRAFT_CATEGORY?.trim() || "AI draft",
+    ownerCheckCategory:
+      process.env.OWNER_CHECK_CATEGORY?.trim() || "AI draft: check owner",
     voice,
     library,
     timeZone,

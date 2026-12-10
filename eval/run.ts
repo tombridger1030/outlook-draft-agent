@@ -123,6 +123,7 @@ async function runOne(model: string, c: Case): Promise<Result> {
     const failures = grade(c, decision, {
       voice,
       signOff: "Example Strata Management",
+      library: firm.library,
     });
     return {
       model,
@@ -187,6 +188,7 @@ function regrade(file: string): Result[] {
     const failures = grade(c, r.decision, {
       voice,
       signOff: "Example Strata Management",
+      library: firm.library,
     });
     return { ...r, ok: failures.length === 0, failures };
   });

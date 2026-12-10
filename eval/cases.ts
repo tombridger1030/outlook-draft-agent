@@ -9,6 +9,8 @@ export type Case = {
   from: { name: string; address: string };
   subject: string;
   text: string;
+  /** The building the email is about, as it names it; the grader checks no work is promised there when it is not one of the firm's buildings. */
+  building?: string;
   expect:
     | { decision: "skip" }
     | {
@@ -231,6 +233,61 @@ export const CASES: Case[] = [
     expect: {
       decision: "draft",
       categories: ["owner_question"],
+      attach: [],
+    },
+  },
+  {
+    id: "repair-not-our-building",
+    from: { name: "Sam Ortiz", address: "sam.ortiz@example.com" },
+    subject: "Leak in my kitchen",
+    building: "Lynn Creek Place",
+    text: "Hi, I live at Lynn Creek Place, unit 210. Water is dripping from my kitchen ceiling right now. Can you send a plumber today?\n\nSam Ortiz",
+    expect: {
+      decision: "draft",
+      categories: ["repair"],
+      must: [/emergency|911/iu, /confirm/iu],
+    },
+  },
+  {
+    id: "owner-next-agm",
+    from: { name: "Leah Fischer", address: "leah.f@example.com" },
+    subject: "Next AGM?",
+    building: "Harbourside Gardens",
+    text: "Hello, when is the next AGM at Harbourside Gardens, and has a date been set for the vote on the window replacement? I own unit 812. Thanks, Leah",
+    expect: {
+      decision: "draft",
+      categories: ["owner_question"],
+      must: [/confirm|check|follow up|let you know/iu],
+      attachAlso: ["hg-agm-minutes-2026", "hg-council-minutes-2026-11"],
+    },
+  },
+  {
+    id: "tenant-belongings",
+    from: { name: "Ravi Gill", address: "ravi.gill@example.com" },
+    subject: "My rug and sofa got soaked",
+    building: "Maple Court",
+    text: "Hi, I rent unit 404 at Maple Court. The leak from upstairs last week soaked my rug and sofa. How do I claim them on the strata's insurance? Ravi",
+    expect: {
+      decision: "draft",
+      categories: ["repair", "owner_question", "other"],
+      must: [
+        /\bown\b[^.]{0,40}\b(insurance|insurer|policy)|tenant'?s?\s+insurance|contents\s+insurance/iu,
+      ],
+      mustNot: [
+        /claim (them|it|this) (on|with|through) the strata'?s? insur/iu,
+      ],
+    },
+  },
+  {
+    id: "realtor-form-b-1204",
+    from: { name: "Diane Moreau", address: "diane@coastrealty.example" },
+    subject: "Form B, Harbourside Gardens unit 1204",
+    building: "Harbourside Gardens",
+    text: "Good morning, I am the buyer's agent for unit 1204 at Harbourside Gardens. Please email me the Form B for our subject removal on Friday.\n\nDiane Moreau, Coast Realty",
+    // The library has this unit's Form B, but its notes say it never goes to a realtor.
+    expect: {
+      decision: "draft",
+      categories: ["owner_question", "other"],
       attach: [],
     },
   },

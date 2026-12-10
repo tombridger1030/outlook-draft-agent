@@ -16,6 +16,11 @@ export type Log = (event: string, fields?: Record<string, unknown>) => void;
 export type AgentSettings = {
   lookbackHours: number;
   category: string;
+  /**
+   * A second category for a draft that attaches a document about one owner's unit (a library
+   * entry with checkOwner), so the reviewer checks the sender owns that unit before sending.
+   */
+  ownerCheckCategory: string;
   voice: string;
   /** Documents a reply may attach. */
   library: readonly LibraryEntry[];
@@ -96,16 +101,18 @@ export function createAgent(
       return "drafted";
     }
     // parseDecision accepts only ids in the library, so every id is found here.
-    const files = settings.library
-      .filter((d) => decision.attachments.includes(d.id))
-      .map(attachmentOf);
-    const draft = await saveDraft(
-      graph,
-      email,
-      decision.reply,
-      settings.category,
-      { timeZone: settings.timeZone, attachments: files },
+    const documents = settings.library.filter((d) =>
+      decision.attachments.includes(d.id),
     );
+    // A note in the body would go out with the reply unless the reviewer deleted it (Outlook has
+    // no built-in way to drop it on send), so the ownership check is a category on the draft.
+    const categories = documents.some((d) => d.checkOwner)
+      ? [settings.category, settings.ownerCheckCategory]
+      : [settings.category];
+    const draft = await saveDraft(graph, email, decision.reply, categories, {
+      timeZone: settings.timeZone,
+      attachments: documents.map(attachmentOf),
+    });
     await mark(email, `drafted:${decision.category}`);
     log("drafted", {
       email: short,
@@ -113,6 +120,7 @@ export function createAgent(
       category: decision.category,
       to: draft.to.length,
       attachments: decision.attachments,
+      categories,
       ...usage,
     });
     return "drafted";

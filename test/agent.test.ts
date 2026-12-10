@@ -130,6 +130,7 @@ function message(
 const settings = {
   lookbackHours: 24,
   category: "AI draft",
+  ownerCheckCategory: "AI draft: check owner",
   voice: "Kind regards, Example Strata",
   library: [] as LibraryEntry[],
   timeZone: null as string | null,
@@ -327,6 +328,7 @@ test("chosen library documents are attached to the draft, and the time zone goes
     path: join(dir, `${id}.pdf`),
     name: `${id}.pdf`,
     contentType: "application/pdf",
+    checkOwner: false,
   }));
   const mail = fakeMailbox([message("m1", "sam@gmail.com", "Bylaws please")]);
   const withBylaws: Decide = async () => ({
@@ -364,4 +366,47 @@ test("chosen library documents are attached to the draft, and the time zone goes
   );
   assert.ok(attached > createReply && categorised > attached);
   assert.deepEqual(draft?.categories, ["AI draft"]);
+});
+
+test("a draft that attaches an owner-only document also gets the check-owner category", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "oda-library-"));
+  writeFileSync(join(dir, "statement-305.pdf"), "%PDF-1.4 statement");
+  const library: LibraryEntry[] = [
+    {
+      id: "statement-305",
+      title: "Statement, unit 305",
+      about: "Only for the owner of unit 305.",
+      path: join(dir, "statement-305.pdf"),
+      name: "statement-305.pdf",
+      contentType: "application/pdf",
+      checkOwner: true,
+    },
+  ];
+  const mail = fakeMailbox([
+    message("m1", "mei@example.com", "My statement"),
+    message("m2", "sam@example.com", "Leak"),
+  ]);
+  const replies: Decide = async (email) => ({
+    decision: {
+      kind: "draft",
+      category: "levy_month_end",
+      reason: "statement",
+      reply: "Hi,\n\nYour statement is attached.",
+      attachments: email.id === "m1" ? ["statement-305"] : [],
+    },
+    usage: { inputTokens: 1, outputTokens: 1 },
+  });
+  await createAgent(
+    mail.graph,
+    replies,
+    { ...settings, library },
+    silent,
+  ).runOnce(now);
+  assert.deepEqual(mail.messages.find((m) => m.id === "draft-m1")?.categories, [
+    "AI draft",
+    "AI draft: check owner",
+  ]);
+  assert.deepEqual(mail.messages.find((m) => m.id === "draft-m2")?.categories, [
+    "AI draft",
+  ]);
 });

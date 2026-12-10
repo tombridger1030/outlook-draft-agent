@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   cleanReply,
   composeReply,
+  notesSection,
   signOffFrom,
   hasEmDash,
   insertReply,
@@ -109,4 +110,16 @@ test("composeReply lays out any model's reply the same way", () => {
     ),
     "Hello Sam,\n\nPlease send:\n- a photo\n- a time",
   );
+});
+
+test("notesSection reads the section whose heading matches, up to the next heading", () => {
+  const notes =
+    "# Notes\n\n## Buildings we manage\n\n- Maple Court\n- Willow Court\n\n## Sign-off\n\nThanks";
+  assert.equal(
+    notesSection(notes, /buildings we manage/iu),
+    "- Maple Court\n- Willow Court",
+  );
+  assert.equal(notesSection(notes, /contacts/iu), null);
+  // The whole heading must match, so "Sign" alone finds nothing.
+  assert.equal(notesSection(notes, /sign/iu), null);
 });

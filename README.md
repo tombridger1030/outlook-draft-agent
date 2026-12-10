@@ -66,9 +66,10 @@ Administrator** (only for step 1), and an API key for an AI model.
 
 3. **Write your notes.** Copy [voice.md](voice.md) to a file outside this folder and set
    `VOICE_FILE` to it (or put the whole text in `VOICE_NOTES`, which on Fly.io is a secret): who
-   you are, how you write, what staff may and may not promise, your emergency contacts, and a
-   "Sign-off" heading whose text ends every draft exactly. The agent only states facts that are in
-   these notes or in the email. Set `TIME_ZONE` (for example `Pacific Standard Time`) so the
+   you are, how you write, what staff may and may not promise, your emergency contacts, a
+   "Buildings we manage" list, and a "Sign-off" heading whose text ends every draft exactly. The
+   agent only states facts that are in these notes, the email or the library index, and promises
+   nothing for a building that is not on the list. Set `TIME_ZONE` (for example `Pacific Standard Time`) so the
    quoted original shows your local time.
 
    Optionally add a **document library** (see below) and set `LIBRARY_DIR` to it.
@@ -109,6 +110,15 @@ alternatives were left out for now: a SharePoint library needs the agent's app t
 Sites.Selected for that one site, and a folder of emails in the same mailbox would need no new
 permission but is unusual to maintain. Only put documents in the library that the notes in its
 index say who may receive.
+
+A document about one owner's unit (an account statement, a Form B) gets `"checkOwner": true` in
+the index. The agent attaches it on the strength of what the email says, since it cannot check
+who owns a unit, so a draft that attaches one gets a second Outlook category, `AI draft: check
+owner` (setting `OWNER_CHECK_CATEGORY`), telling the reviewer to check the sender owns the unit
+before sending. It is a category rather than a line in the draft because a line would go out with
+the reply unless the reviewer deleted it: Outlook has no built-in way to drop text from a draft
+when it is sent. In the sample, a realtor, notary or lawyer never gets a Form B, bylaws or the
+insurance certificate attached: the index sends them to the firm's ordering process in the notes.
 
 ## What it costs
 
@@ -162,7 +172,10 @@ model call), `text.ts` (laying out the reply), `library.ts` (the document librar
 
 `scripts/case-studies.ts` collects a live test run: you send case emails to a test mailbox, it
 finds each draft, grades it with the eval's checks and writes one page with the email, the draft,
-its attachments and the time it took.
+its attachments, its categories and the time it took. `scripts/case-senders.ts` sends those
+emails, each from its sender's own shared mailbox in the test tenant (shared mailboxes need no
+licence), through a separate test app that Exchange lets send only as those mailboxes. The
+agent's own app never gets Mail.Send.
 
 ## License
 

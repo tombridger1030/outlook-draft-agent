@@ -66,3 +66,20 @@ test("machine mail is skipped by rules", () => {
   for (const [change, why] of cases)
     assert.equal(ruleSkip(email(change), box), why, JSON.stringify(change));
 });
+
+test("a sender in the mailbox's own domain is treated like anyone else", () => {
+  // Live test emails come from shared mailboxes in the same tenant; only the mailbox itself is skipped.
+  assert.equal(
+    ruleSkip(
+      email({
+        from: { name: "Daniela Ruiz", address: "daniela.ruiz@firm.example" },
+      }),
+      box,
+    ),
+    null,
+  );
+  assert.equal(
+    ruleSkip(email({ from: { name: "Office", address: box } }), box),
+    "from_self",
+  );
+});

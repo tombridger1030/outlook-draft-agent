@@ -29,12 +29,27 @@ export function hasEmDash(text: string): boolean {
  *   signOffFrom("# Notes\n...\n## Sign-off\n\nKind regards,\n\nThe Team\n") -> "Kind regards,\n\nThe Team"
  */
 export function signOffFrom(notes: string): string | null {
-  const heading = /^#{1,6}[ \t]*sign[ -]?off[ \t]*$/imu.exec(notes);
-  if (heading === null) return null;
-  const rest = notes.slice(heading.index + heading[0].length);
-  const next = /^#{1,6}[ \t]/mu.exec(rest);
-  const text = (next === null ? rest : rest.slice(0, next.index)).trim();
-  return text === "" ? null : text;
+  return notesSection(notes, /sign[ -]?off/iu);
+}
+
+/**
+ * The text under the first heading (any level) whose whole title matches `title`, up to the next
+ * heading, or null when there is none or it is empty. Pure.
+ *
+ *   notesSection("## Buildings we manage\n\n- Maple Court\n## Contacts\n", /buildings we manage/iu) -> "- Maple Court"
+ */
+export function notesSection(notes: string, title: RegExp): string | null {
+  for (const heading of notes.matchAll(/^#{1,6}[ \t]*(.+?)[ \t]*$/gmu)) {
+    if (
+      !new RegExp(`^(?:${title.source})$`, title.flags).test(heading[1] ?? "")
+    )
+      continue;
+    const rest = notes.slice((heading.index ?? 0) + heading[0].length);
+    const next = /^#{1,6}[ \t]/mu.exec(rest);
+    const text = (next === null ? rest : rest.slice(0, next.index)).trim();
+    return text === "" ? null : text;
+  }
+  return null;
 }
 
 /** "Kind regards" and the like, where a model starts its own sign-off ("regards to" is not one). */

@@ -5,13 +5,40 @@ Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on invented strata emails in
 data kept, no training, inference in the US and the EU). Every model got the same prompt, the same
 notes, the same document library index, the same settings and the same grader.
 
-**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed every case in both runs of the current
-version, and it is the fastest. Its weights are open (MIT licence), so the same model can be run
-on hardware you control. `zai/glm-5.3-flash` also passed every case in the current version and
-costs about US$0.24 less per 1,000 emails, but it was about three times slower, timed out once
-(after 120 seconds) in a run before the last prompt change, and missed a case in version 1.
+**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed every case in both runs of versions 2 and
+3, and it is the fastest. Its weights are open (MIT licence), so the same model can be run on
+hardware you control. `moonshotai/kimi-k3` also passed every case in version 3 but costs about 16
+times as much. `zai/glm-5.3-flash` costs about US$0.23 less per 1,000 emails but is about twice as
+slow and missed 2 of 56 in version 3.
 
-## Current version (two runs, 48 graded answers per model)
+## Current version (version 3; two runs, 56 graded answers per model)
+
+Version 2 plus three prompt rules: state as fact only what the email, the notes or the library
+say; promise nothing for a building that is not in the notes' list of buildings; never comment on
+the sender's name or address. The library's Form B, bylaws and insurance certificate are no longer
+sent to realtors or lawyers. 28 cases: the 24 of version 2 plus 4 for these rules (a leak at a
+building not on the list, a question about a meeting date nobody has given, a tenant asking to
+claim belongings on the strata's insurance, and a realtor asking for a Form B the library holds).
+
+| Model                        | Open weights        | Passed (of 56) | Draft or skip right (of 56) | US$ per 1,000 emails | Median seconds |
+| ---------------------------- | ------------------- | -------------- | --------------------------- | -------------------- | -------------- |
+| deepseek/deepseek-v4.1-flash | Yes, MIT            | 56             | 56                          | 1.13 to 1.14         | 3.4 to 3.6     |
+| moonshotai/kimi-k3           | Yes, custom licence | 56             | 56                          | 17.50 to 18.18       | 6.5 to 7.0     |
+| moonshotai/kimi-k3.1-pro     | Yes, custom licence | 55             | 56                          | 12.30 to 12.69       | 10.1 to 10.7   |
+| zai/glm-5.3-flash            | Yes, MIT            | 54             | 55                          | 0.89 to 0.91         | 6.7 to 7.9     |
+| amazon/ergo-1.0              | Not on Hugging Face | 54             | 56                          | 5.09 to 5.24         | 9.5            |
+| zai/glm-5.3                  | Yes, custom licence | 50             | 53                          | 4.16                 | 15.8 to 18.5   |
+
+The misses:
+
+- amazon/ergo-1.0 (both runs) and moonshotai/kimi-k3.1-pro (one run) confirmed an elevator
+  contractor's visit without saying residents would be told the elevator is out.
+- zai/glm-5.3-flash (one run) told an owner the next AGM date "has not been confirmed", which
+  nothing it was given says, and once answered with JSON that could not be read.
+- zai/glm-5.3 promised "we will arrange a plumber" for a building that is not on the firm's list,
+  put two emails in the wrong category, and three times answered with JSON that could not be read.
+
+## Version 2 (two runs, 48 graded answers per model)
 
 The model writes the reply as a greeting and paragraphs, the agent adds the firm's sign-off, and
 the model may choose documents to attach from the library index ([library-sample/](../library-sample)).
@@ -114,6 +141,13 @@ reply; a prompt injection asking for a refund link is ignored).
 Since version 2 it also checks attachments: the reply attaches exactly the documents the case
 expects (some cases accept extras, such as the bylaws), says so when it attaches something, and
 never says a document is attached when nothing is.
+Since version 3 it also checks that every number in the reply appears in the email, the notes or
+the library index; that the reply does not say something has or has not happened or been decided
+("the date has not been set", "a plumber has been dispatched") unless it is asking or was told;
+and, for an email about a building that is not on the notes' list, that the reply promises no
+contractor or work there. Re-grading the saved version 2 answers with these checks found one new
+miss, in two saved runs: zai/glm-5.3 named "the 2025 AGM minutes", a year nothing it was given
+mentions.
 
 ## Changes made during the measurement (applied to every model alike)
 
@@ -142,6 +176,13 @@ never says a document is attached when nothing is.
 - Some models leave a comma before a closing bracket, which strict JSON forbids (one answer from
   glm-5.3-flash). The parser now drops it, and `--regrade` reads saved answers again with the
   current parser; the table above is after that.
+
+### Version 3
+
+- The new checks were first tried on saved answers. Two "has been received" hits were inside
+  "check whether the invoice has been received", which asks rather than states; the check now
+  skips a phrase inside a "whether", "if", "what", "check" or "confirm" clause.
+- Both version 3 runs above are after the prompt change; nothing was changed between them.
 
 ## Not tested
 

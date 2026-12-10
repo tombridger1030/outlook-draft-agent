@@ -51,3 +51,27 @@ test("loadLibrary refuses an index it cannot trust", () => {
   }
   assert.throws(() => loadLibrary("/nonexistent/folder"), LibraryError);
 });
+
+test("checkOwner marks owner-only documents and must be true or false", () => {
+  const dir = library(
+    [
+      entry,
+      { ...entry, id: "statement", file: "statement.pdf", checkOwner: true },
+    ],
+    { "bylaws.pdf": "%PDF", "statement.pdf": "%PDF" },
+  );
+  assert.deepEqual(
+    loadLibrary(dir).map((d) => [d.id, d.checkOwner]),
+    [
+      ["bylaws", false],
+      ["statement", true],
+    ],
+  );
+  assert.throws(
+    () =>
+      loadLibrary(
+        library([{ ...entry, checkOwner: "yes" }], { "bylaws.pdf": "%PDF" }),
+      ),
+    LibraryError,
+  );
+});

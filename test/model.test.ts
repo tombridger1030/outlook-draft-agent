@@ -280,3 +280,13 @@ test("a trailing comma before ] or } is dropped, but never one inside a string",
     '{"decision":"draft","category":"trade","reason":"q","greeting":"Hello Mike,","paragraphs":["Thanks for the quote.", ],"attachments":[]}';
   assert.equal(parseDecision(answer, firm).kind, "draft");
 });
+
+test("the prompt holds the rules on unsupported facts, other buildings and the sender's identity", () => {
+  const prompt = systemPrompt({ voice: "## Sign-off\n\nThanks", library: [] });
+  assert.match(
+    prompt,
+    /State as fact only what the email, the firm's notes or the document library say/u,
+  );
+  assert.match(prompt, /building that is not on that list, promise nothing/u);
+  assert.match(prompt, /Never comment on the sender's name or email address/u);
+});

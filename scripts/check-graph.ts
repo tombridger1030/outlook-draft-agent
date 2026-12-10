@@ -108,7 +108,7 @@ const draft = await saveDraft(
   graph,
   target,
   "This is a test draft written by the outlook-draft-agent setup check.\n\nIt is deleted again a few seconds later.",
-  TEST_CATEGORY,
+  [TEST_CATEGORY],
 );
 say("test draft saved", {
   draft: draft.id.slice(-12),

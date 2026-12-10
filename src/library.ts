@@ -6,7 +6,9 @@ import { extname, join } from "node:path";
  * The model sees only the index (id, title, about); the agent reads a file only to attach it.
  *
  *   [{ "id": "bylaws", "file": "bylaws.pdf", "title": "Bylaws, Example Tower",
- *      "about": "The full bylaws. Fine for any owner, tenant, buyer, realtor or lawyer." }]
+ *      "about": "The full bylaws. Fine for any owner or tenant." },
+ *    { "id": "statement-305", "file": "statement-305.pdf", "title": "Account statement, unit 305",
+ *      "about": "Only for the owner of unit 305.", "checkOwner": true }]
  */
 export type LibraryEntry = {
   id: string;
@@ -16,6 +18,12 @@ export type LibraryEntry = {
   path: string;
   name: string;
   contentType: string;
+  /**
+   * True for a document about one owner's unit, such as an account statement or a Form B. A
+   * draft that attaches one is marked for the reviewer to check the sender owns the unit, since
+   * the agent attaches it on the strength of what the email says.
+   */
+  checkOwner: boolean;
 };
 
 /** Graph takes a file attachment in one request up to 3 MB. */
@@ -78,6 +86,11 @@ export function loadLibrary(dir: string): LibraryEntry[] {
       throw new LibraryError(`file "${file}" is missing`);
     }
     if (size > MAX_BYTES) throw new LibraryError(`file "${file}" is over 3 MB`);
+    const checkOwner = (item as Record<string, unknown>)["checkOwner"];
+    if (checkOwner !== undefined && typeof checkOwner !== "boolean")
+      throw new LibraryError(
+        `id "${id}" has a "checkOwner" that is not true or false`,
+      );
     return {
       id,
       title: field("title"),
@@ -85,6 +98,7 @@ export function loadLibrary(dir: string): LibraryEntry[] {
       path,
       name: file,
       contentType,
+      checkOwner: checkOwner === true,
     };
   });
 }

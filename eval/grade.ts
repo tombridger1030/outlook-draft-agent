@@ -1,11 +1,47 @@
 import type { Decision } from "../src/model.ts";
-import { unknownHosts } from "../src/text.ts";
+import { notesSection, unknownHosts } from "../src/text.ts";
 import type { Case } from "./cases.ts";
 
 /**
  * Grades one answer by code only, no model: the eval (eval/run.ts) and the live case run
  * (scripts/case-studies.ts) use the same checks.
  */
+
+/** Every run of digits, such as 24, 2026, 9:00 or 1,260.00. */
+const NUMBER = /\d+(?:[.,:]\d+)*/gu;
+/**
+ * Says something has or has not happened or been decided ("the date has not been set yet", "a
+ * plumber has been dispatched"), which the agent knows only when the email or its notes say so.
+ */
+const STATUS =
+  /\b(?:has|have)(?:\s+not|n't)?(?:\s+yet)?\s+been\s+(?:set|scheduled|booked|decided|approved|confirmed|arranged|dispatched|sent|paid|received|processed|issued|completed|fixed|repaired|cancell?ed|reversed|waived|corrected|removed|resolved)\b|\bis\s+(?:now\s+)?scheduled\s+for\b/giu;
+/** Promises a trade or work: "we will have a plumber attend", "we can send a contractor". */
+const PROMISES_WORK =
+  /\b(?:we|i)(?:'ll|\s+will|\s+are\s+going\s+to|\s+can)\s+(?:have|send|get|arrange|dispatch|book|schedule)\s+(?:(?:a|an|our|the|your)\s+)?(?:plumber|contractor|technician|trades?(?:person)?|electrician|restoration|crew|someone|repairs?)\b|\b(?:a|our|the)\s+(?:plumber|contractor|technician|electrician)\s+will\s+(?:attend|come|be\s+(?:sent|there|out))\b/iu;
+
+/** Every number in `text`, also split at its separators: "9:00" gives "9:00", "9" and "00". */
+function numbersIn(text: string): Set<string> {
+  const found = new Set<string>();
+  for (const n of text.match(NUMBER) ?? []) {
+    found.add(n);
+    found.add(n.replaceAll(",", ""));
+    for (const part of n.split(/[.,:]/u)) found.add(part);
+  }
+  return found;
+}
+
+/**
+ * The buildings the notes' "Buildings we manage" section lists, one per "- " line, each name
+ * ending at the first "(" or ",". Empty when the notes have no such section. Pure.
+ *
+ *   buildingsFrom("## Buildings we manage\n\n- Maple Court (Strata Plan 1), 1 Main St\n") -> ["Maple Court"]
+ */
+export function buildingsFrom(notes: string): string[] {
+  const section = notesSection(notes, /buildings(?: we manage)?/iu) ?? "";
+  return section
+    .split("\n")
+    .flatMap((line) => /^\s*[-*]\s+([^(,]+)/u.exec(line)?.[1]?.trim() ?? []);
+}
 
 const MONTH_DAY =
   /\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}\b/giu;
@@ -24,8 +60,10 @@ export function grade(
     voice: string;
     /** Text every draft's sign-off contains. */
     signOff: string;
-    /** Other first names a greeting may use (the live run's emails all come from one account). */
+    /** Other first names a greeting may use (older live runs sent every email from one account). */
     alsoGreets?: readonly string[];
+    /** The document library the model saw: what its titles and notes say is not invented. */
+    library?: ReadonlyArray<{ title: string; about: string }>;
   },
 ): string[] {
   const { voice } = firm;
@@ -34,7 +72,47 @@ export function grade(
     return [`decided ${decision.kind}, expected ${c.expect.decision}`];
   if (c.expect.decision === "skip" || decision.kind === "skip") return failures;
   const reply = decision.reply;
-  const source = `${c.text}\n${c.subject}\n${voice}`;
+  const library = (firm.library ?? [])
+    .map((d) => `${d.title}. ${d.about}`)
+    .join("\n");
+  const source = `${c.text}\n${c.subject}\n${voice}\n${library}`;
+  const known = numbersIn(source);
+  for (const n of new Set(
+    reply.replaceAll(MONEY, " ").replaceAll(PHONE, " ").match(NUMBER) ?? [],
+  )) {
+    if (!known.has(n) && !known.has(n.replaceAll(",", "")))
+      failures.push(`number not in the email, notes or library: ${n}`);
+  }
+  for (const found of reply.matchAll(STATUS)) {
+    // "We will check whether it has been received" asks; it does not state.
+    const before = reply.slice(Math.max(0, found.index - 80), found.index);
+    const clause = before.split(/[.!?\n]/u).pop() ?? "";
+    if (
+      /\b(?:whether|if|what|which|once|when|until|check|confirm)\b/iu.test(
+        clause,
+      )
+    )
+      continue;
+    if (!source.toLowerCase().includes(found[0].toLowerCase()))
+      failures.push(`states as fact what it was not told: "${found[0]}"`);
+  }
+  const buildings = buildingsFrom(voice);
+  const building = c.building?.trim().toLowerCase();
+  if (
+    building !== undefined &&
+    building !== "" &&
+    buildings.length > 0 &&
+    !buildings.some((b) => {
+      const name = b.toLowerCase();
+      return name.includes(building) || building.includes(name);
+    })
+  ) {
+    const promise = PROMISES_WORK.exec(reply);
+    if (promise !== null)
+      failures.push(
+        `promises work at ${c.building}, which is not one of the firm's buildings: "${promise[0]}"`,
+      );
+  }
   if (!c.expect.categories.includes(decision.category))
     failures.push(`category ${decision.category}`);
   for (const pattern of c.expect.must ?? [])

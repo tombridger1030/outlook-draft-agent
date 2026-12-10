@@ -110,14 +110,14 @@ export type FileAttachment = {
  * a threaded draft addressed to the sender (or their Reply-To) with the original quoted below,
  * and the reply text goes above the quote. Files in `attachments` are added to the draft. With a
  * `timeZone` (a Windows time zone name such as "Pacific Standard Time"), the quoted original's
- * "Sent:" line is in that zone instead of UTC. The category is set last, so a draft carrying it
- * is complete. Returns the draft's id. Never sends.
+ * "Sent:" line is in that zone instead of UTC. The categories are set last, so a draft carrying
+ * them is complete. Returns the draft's id. Never sends.
  */
 export async function saveDraft(
   graph: Graph,
   email: InboxEmail,
   reply: string,
-  category: string,
+  categories: readonly string[],
   extras: {
     timeZone?: string | null;
     attachments?: readonly FileAttachment[];
@@ -150,7 +150,7 @@ export async function saveDraft(
         contentType: "html",
         content: insertReply(quoted, replyToHtml(reply)),
       },
-      categories: [category],
+      categories,
     },
   });
   if ((updated as { isDraft?: unknown }).isDraft !== true) {

@@ -3,7 +3,7 @@
     "id": "hg-bylaws",
     "file": "hg-bylaws.pdf",
     "title": "Bylaws, Harbourside Gardens (Strata Plan SAMPLE-001)",
-    "about": "The building's full bylaws: the Strata Property Act standard bylaws plus its own amendments (no rentals under 90 days, move-in fee, pets, noise, smoking). Fine for any owner, tenant, buyer, realtor or lawyer."
+    "about": "The building's full bylaws: the Strata Property Act standard bylaws plus its own amendments (no rentals under 90 days, move-in fee, pets, noise, smoking). Fine for any owner or tenant. Not for a realtor, notary or lawyer: they order documents the way the firm's notes say."
   },
   {
     "id": "hg-agm-minutes-2026",
@@ -21,7 +21,7 @@
     "id": "hg-insurance-certificate",
     "file": "hg-insurance-certificate.pdf",
     "title": "Certificate of insurance 2026 to 2027, Harbourside Gardens",
-    "about": "The strata corporation's insurance summary: insurer, policy period, limits and deductibles, including the water damage deductible. Fine for any owner, their insurer, mortgage lender, realtor or lawyer."
+    "about": "The strata corporation's insurance summary: insurer, policy period, limits and deductibles, including the water damage deductible. Fine for any owner, or an owner's own insurer or mortgage lender. Not for a realtor, notary or lawyer: they order documents the way the firm's notes say."
   },
   {
     "id": "hg-special-levy-2026",
@@ -45,12 +45,14 @@
     "id": "hg-form-b-1204",
     "file": "hg-form-b-1204.pdf",
     "title": "Form B information certificate, strata lot 27 (unit 1204), Harbourside Gardens",
-    "about": "Information certificate for the sale of unit 1204 only. Send only to the owner of unit 1204, or to the realtor or lawyer handling that sale who asked for it."
+    "about": "Information certificate for the sale of unit 1204 only. Send only to the owner of unit 1204 when they ask for it. Never attach it for a realtor, notary or lawyer, even one handling this sale: they order Form B the way the firm's notes say.",
+    "checkOwner": true
   },
   {
     "id": "hg-statement-305",
     "file": "hg-statement-305.pdf",
     "title": "Owner account statement 2026, unit 305, Harbourside Gardens",
-    "about": "Strata fees, payments and the upcoming special levy instalments for unit 305 only, January to November 2026. Send only to the owner of unit 305."
+    "about": "Strata fees, payments and the upcoming special levy instalments for unit 305 only, January to November 2026. Send only to the owner of unit 305.",
+    "checkOwner": true
   }
 ]
