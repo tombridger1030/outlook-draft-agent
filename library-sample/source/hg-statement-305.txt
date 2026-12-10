@@ -1,0 +1,60 @@
+Owner Account Statement 2026, Unit 305 (Strata Lot 11), The Owners, Strata Plan SAMPLE-001 (Harbourside Gardens)
+
+| Strata corporation | The Owners, Strata Plan SAMPLE-001 (Harbourside Gardens), 100 Sample Street, North Vancouver, BC
+| Strata lot | Strata lot 11 (unit 305)
+| Owner | M. Okafor
+| Unit entitlement | 72 of 6,000
+| Monthly strata fee in 2026 | $412.50
+| Payment method | Pre-authorized debit (PAD) on the 1st of each month
+| Statement period | 1 January 2026 to 30 November 2026
+| Statement date | 30 November 2026
+| Prepared by | Example Strata Management (SAMPLE)
+
+# Strata fees and payments, January to November 2026
+
+|| Date | Description | Charge | Payment | Balance
+| 1 Jan 2026 | January strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Feb 2026 | February strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Mar 2026 | March strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Apr 2026 | April strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 May 2026 | May strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Jun 2026 | June strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Jul 2026 | July strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Aug 2026 | August strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Sep 2026 | September strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Oct 2026 | October strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+| 1 Nov 2026 | November strata fee, paid by PAD | $412.50 | $412.50 | $0.00
+|| Total, January to November 2026 | $4,537.50 | $4,537.50 | $0.00
+
+# Balance owing
+
+Balance owing at 30 November 2026: $0.00. All fees to date have been paid. There are no late
+charges, fines or other amounts owing on this lot.
+
+# Upcoming: special levy instalments (elevator modernization)
+
+The special levy of $1,200,000 was approved at the special general meeting on 21 October 2026. This
+lot's share is 72 divided by 6,000 of $1,200,000, which is $14,400.00, payable in 3 equal
+instalments. None of the instalments is due yet. They are not part of the balance above.
+
+|| Description | Due date | Amount
+| Special levy, instalment 1 of 3 | 1 January 2027 | $4,800.00
+| Special levy, instalment 2 of 3 | 1 April 2027 | $4,800.00
+| Special levy, instalment 3 of 3 | 1 July 2027 | $4,800.00
+|| Total upcoming, unit 305 | 3 instalments | $14,400.00
+
+A pre-authorized debit form for the levy instalments is on file for this lot, and each instalment
+will be taken from the same account as the monthly fee on its due date. The monthly strata fee for
+December 2026 ($412.50) falls due on 1 December 2026 by pre-authorized debit and is not shown in
+this statement.
+
+# Notes
+
+- Strata fees for 2026 follow the budget approved at the annual general meeting on 24 February 2026,
+  which raised total strata fees by 4.5%.
+- If you sell this lot, the seller owes the instalments due before the lot is conveyed and the buyer
+  owes those due on or after that date (section 109 of the Strata Property Act).
+- Questions about this statement go to the strata manager at Example Strata Management (SAMPLE).
+
+Based on: the 2026 budget, the special levy notice of 26 October 2026 and section 109 of the Strata
+Property Act, SBC 1998, c. 43. The owner and the account are invented.

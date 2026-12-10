@@ -1,0 +1,109 @@
+Form B: Information Certificate (Section 59), Strata Lot 27 (Unit 1204), The Owners, Strata Plan SAMPLE-001 (Harbourside Gardens)
+
+| Strata lot | Strata lot 27 (unit 1204), 100 Sample Street, North Vancouver, BC
+| Owner | J. Whitcombe
+| Unit entitlement | 85 of 6,000
+| Reason for the certificate | Sale of the strata lot, requested by the owner
+| Date of certificate | 2 December 2026
+
+The Owners, Strata Plan SAMPLE-001 certify that the information contained in this certificate with
+respect to Strata Lot 27 is correct as of the date of this certificate, 2 December 2026. The
+information is binding on the strata corporation in its dealings with a person who relied on the
+certificate and acted reasonably in doing so (section 59(5) of the Act).
+
+# Items (a) to (p)
+
+|| Item | Answer
+| (a) Monthly strata fees payable by the owner of the strata lot described above | $498.20
+| (b) Any amount owing to the strata corporation by the owner of the strata lot described above (other than an amount paid into court, or to the strata corporation in trust under section 114 of the Strata Property Act) | $0.00
+| (c) Are there any agreements under which the owner of the strata lot described above takes responsibility for expenses relating to alterations to the strata lot, the common property or the common assets? | NO
+| (d) Any amount that the owner of the strata lot described above is obligated to pay in the future for a special levy that has already been approved | $17,000.00
+| The payment is to be made by (month day, year) | $5,666.67 by January 1, 2027; $5,666.67 by April 1, 2027; $5,666.66 by July 1, 2027
+| (e) Any amount by which the expenses of the strata corporation for the current fiscal year are expected to exceed the expenses budgeted for the fiscal year | $0.00
+| (f) Amount in the contingency reserve fund minus any expenditures which have already been approved but not yet taken from the fund | $732,340.30
+| (g) Are there any amendments to the bylaws that are not yet filed in the land title office? | NO
+| (h) Are there any resolutions passed by a 3/4 vote or unanimous vote that are required to be filed in the land title office but that have not yet been filed in the land title office? | NO
+| (h.1) Are there any winding-up resolutions that have been passed? | NO
+| (i) Has notice been given for any resolutions, requiring a 3/4 vote, 80% vote or unanimous vote or dealing with an amendment to the bylaws, that have not yet been voted on? | NO
+| (j) Is the strata corporation party to any court proceeding, arbitration or tribunal proceeding, and/or are there any judgments or orders against the strata corporation? | NO
+| (k) Have any notices or work orders been received by the strata corporation that remain outstanding for the strata lot, the common property or the common assets? | NO
+| (l) Repealed. [B.C. Reg. 6/2023, s. 6 (a).] | Not applicable
+| (m) Are there any parking stall(s) allocated to the strata lot? | YES
+| (n) Are there any storage locker(s) allocated to the strata lot? | YES
+| (o) A summary of the strata corporation's insurance coverage | See the insurance summary below
+| (p) For the purposes of section 59 (3) (m) of the Strata Property Act, has the strata corporation obtained any electrical planning reports under section 94.1 of the Strata Property Act? | YES, copy attached
+
+# Details for items (a), (d), (f) and (p)
+
+- Item (a): the monthly fee of $498.20 is the lot's entitlement share of $486.98 plus a parkade and
+  locker charge of $11.22 ($7.00 for the parking stall and $4.22 for the storage locker).
+- Item (d): the special levy of $1,200,000 for elevator modernization was approved by a 3/4 vote at
+  the special general meeting on 21 October 2026. This lot's share is 85 divided by 6,000 of
+  $1,200,000, which is $17,000.00, payable in 3 instalments. If the lot is conveyed, the seller owes
+  the instalments payable before the date of conveyance and the buyer owes the instalments payable
+  on or after it (section 109 of the Act).
+- Item (f): the contingency reserve fund balance at 30 November 2026 is $732,340.30. No expenditure
+  has been approved but not yet taken from the fund.
+- Item (p): an electrical planning report dated 14 September 2026 has been obtained. Strata
+  corporations in Metro Vancouver must obtain one by 31 December 2026 (section 5.8 of the Strata
+  Property Regulation).
+
+# Item (m): parking stalls
+
+|| Question | Answer
+| (i) If no, which box applies? | Not applicable
+| (ii) If yes: parking stall number 41 | Is limited common property
+| (iii) For each stall that is common property | Not applicable
+
+Details: parking stall 41, on parkade level P2, is limited common property for the exclusive use of
+strata lot 27. It is not a separate strata lot and is not allocated by council approval or rented.
+
+# Item (n): storage lockers
+
+|| Question | Answer
+| (i) If no, which box applies? | Not applicable
+| (ii) If yes: storage locker number 63 | Is limited common property
+| (iii) For each locker that is common property | Not applicable
+
+Details: storage locker 63, in the P2 locker room, is limited common property for the exclusive use
+of strata lot 27. It is not a separate strata lot and is not allocated by council approval or
+rented.
+
+# Item (o): summary of the strata corporation's insurance coverage
+
+Insurer: Sample Mutual Insurance (fictional). Policy period: 1 December 2026 to 30 November 2027.
+Property insured on a full replacement cost basis; building replacement cost $48,500,000.
+
+|| Coverage | Limit | Deductible
+| Property: all perils except those below | $48,500,000 | $25,000
+| Water damage | $48,500,000 | $50,000
+| Earthquake | $20,000,000 | 15% of replacement cost of damaged property
+| Commercial general liability | $10,000,000 | $1,000
+| Directors and officers liability | $5,000,000 | $5,000
+
+The full certificate of insurance for 2026 to 2027 is available from the strata manager.
+
+# Required attachments
+
+Section 59(4) of the Act requires the following to be attached to this certificate. They are
+attached:
+
+- [x] The rules of the strata corporation.
+- [x] The current budget of the strata corporation (the 2026 budget approved on 24 February 2026).
+- [x] The most recent depreciation report obtained under section 94 of the Act (dated 18 June 2025).
+
+# Signed
+
+Date: December 2, 2026.
+
+| Signature of Council Member | D. Karlsson, president
+| Signature of Second Council Member | R. Lindqvist, treasurer
+
+Fee charged for this certificate: $35.00. The Strata Property Regulation sets the most a strata
+corporation may charge at $35 plus the cost of reproduction of up to 25 cents a page (section 4.4).
+The certificate was requested on 25 November 2026 and given within one week of the request (section
+59(1) of the Act).
+
+Based on: Form B of the Strata Property Regulation, B.C. Reg. 43/2000, and section 59 of the Strata
+Property Act, SBC 1998, c. 43, at bclaws.gov.bc.ca. The strata corporation, the owner and the
+figures are invented.

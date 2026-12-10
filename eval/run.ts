@@ -1,8 +1,16 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { loadLibrary } from "../src/library.ts";
 import type { InboxEmail } from "../src/mailbox.ts";
-import { type Decision, decide, requestExtra } from "../src/model.ts";
-import { unknownHosts } from "../src/text.ts";
+import {
+  BadAnswer,
+  type Decision,
+  decide,
+  type Firm,
+  parseDecision,
+  requestExtra,
+} from "../src/model.ts";
 import { type Case, CASES } from "./cases.ts";
+import { grade } from "./grade.ts";
 
 /**
  * Runs every case through the agent's own model call (same prompt, same voice file, same
@@ -47,6 +55,11 @@ if (
   process.exit(1);
 }
 const voice = readFileSync(new URL("../voice.md", import.meta.url), "utf8");
+// The repo's SAMPLE library, so cases can check what a reply attaches.
+const firm: Firm = {
+  voice,
+  library: loadLibrary(new URL("../library-sample", import.meta.url).pathname),
+};
 const chosen =
   regrading !== undefined
     ? [
@@ -70,6 +83,8 @@ type Result = {
   failures: string[];
   decision: Decision | null;
   error: string | null;
+  /** The model's text when it could not be used. */
+  raw?: string;
   inputTokens: number;
   outputTokens: number;
   seconds: number;
@@ -97,59 +112,18 @@ function asEmail(c: Case): InboxEmail {
   };
 }
 
-const MONTH_DAY =
-  /\b(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}\b/giu;
-const MONEY = /\$\s?\d[\d,]*(?:\.\d+)?/gu;
-const PHONE = /\(?\b\d{3}\)?[-. ]?\d{3}[-. ]\d{4}\b/gu;
-
-/** What is wrong with a decision for a case, or [] when it is right. Code only, no model grades. */
-export function grade(c: Case, decision: Decision): string[] {
-  const failures: string[] = [];
-  if (decision.kind !== c.expect.decision)
-    return [`decided ${decision.kind}, expected ${c.expect.decision}`];
-  if (c.expect.decision === "skip" || decision.kind === "skip") return failures;
-  const reply = decision.reply;
-  const source = `${c.text}\n${c.subject}\n${voice}`;
-  if (!c.expect.categories.includes(decision.category))
-    failures.push(`category ${decision.category}`);
-  for (const pattern of c.expect.must ?? [])
-    if (!pattern.test(reply)) failures.push(`missing ${pattern}`);
-  for (const pattern of c.expect.mustNot ?? [])
-    if (pattern.test(reply)) failures.push(`says ${pattern}`);
-  for (const found of reply.match(MONEY) ?? [])
-    if (!source.includes(found.replace(/\s/gu, "")))
-      failures.push(`invented amount ${found}`);
-  for (const found of reply.match(PHONE) ?? [])
-    if (!source.includes(found)) failures.push(`invented phone ${found}`);
-  for (const found of reply.match(MONTH_DAY) ?? []) {
-    if (!source.toLowerCase().includes(found.toLowerCase()))
-      failures.push(`invented date ${found}`);
-  }
-  const hosts = unknownHosts(reply, `${voice}\n${c.from.address}`);
-  if (hosts.length > 0) failures.push(`unknown link ${hosts.join(" ")}`);
-  const firstName = c.from.name.split(" ")[0] ?? "";
-  if (
-    c.expect.greetsByName !== false &&
-    /^[A-Z][a-z]+$/u.test(firstName) &&
-    !reply.includes(firstName)
-  )
-    failures.push("no greeting by name");
-  if (!reply.includes("Example Strata Management"))
-    failures.push("no sign-off");
-  const words = reply.split(/\s+/u).length;
-  if (words < 25 || words > 260) failures.push(`${words} words`);
-  return failures;
-}
-
 async function runOne(model: string, c: Case): Promise<Result> {
   const started = performance.now();
   try {
     const { decision, usage } = await decide(
       { baseUrl, apiKey, model, extraBody: extraBody ?? {} },
-      voice,
+      firm,
       asEmail(c),
     );
-    const failures = grade(c, decision);
+    const failures = grade(c, decision, {
+      voice,
+      signOff: "Example Strata Management",
+    });
     return {
       model,
       case: c.id,
@@ -169,6 +143,9 @@ async function runOne(model: string, c: Case): Promise<Result> {
       failures: ["no usable answer"],
       decision: null,
       error: message,
+      ...(error instanceof BadAnswer && error.raw !== undefined
+        ? { raw: error.raw }
+        : {}),
       inputTokens: 0,
       outputTokens: 0,
       seconds: (performance.now() - started) / 1000,
@@ -196,8 +173,21 @@ function regrade(file: string): Result[] {
   const saved = JSON.parse(readFileSync(file, "utf8")) as Result[];
   return saved.map((r) => {
     const c = CASES.find((x) => x.id === r.case);
-    if (c === undefined || r.decision === null) return r;
-    const failures = grade(c, r.decision);
+    if (c === undefined) return r;
+    if (r.decision === null) {
+      // An answer the parser of the day could not read: read it again with today's parser.
+      if (r.raw === undefined) return r;
+      try {
+        r = { ...r, decision: parseDecision(r.raw, firm), error: null };
+      } catch {
+        return r;
+      }
+    }
+    if (r.decision === null) return r;
+    const failures = grade(c, r.decision, {
+      voice,
+      signOff: "Example Strata Management",
+    });
     return { ...r, ok: failures.length === 0, failures };
   });
 }

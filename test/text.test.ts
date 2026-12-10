@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   cleanReply,
+  composeReply,
+  signOffFrom,
   hasEmDash,
   insertReply,
   replyToHtml,
@@ -55,4 +57,56 @@ test("unknownHosts flags links and addresses that are not in the known text", ()
     "pay-here.example",
   ]);
   assert.deepEqual(unknownHosts("Unit 204 at 9 am, $1,200.50 due.", known), []);
+});
+
+test("signOffFrom reads the text under the Sign-off heading, up to the next heading", () => {
+  assert.equal(
+    signOffFrom(
+      "# Notes\n\nHi.\n\n## Sign-off\n\nKind regards,\n\nThe Team\n\n## Other\n\nx",
+    ),
+    "Kind regards,\n\nThe Team",
+  );
+  assert.equal(signOffFrom("### Sign off\nBest,\nAlex"), "Best,\nAlex");
+  assert.equal(signOffFrom("# Notes\nno sign-off section"), null);
+});
+
+test("composeReply lays out any model's reply the same way", () => {
+  const signOff = "Kind regards,\n\nThe Team";
+  // Sign-off written as its own paragraphs by the model is replaced, not doubled.
+  assert.equal(
+    composeReply(
+      {
+        greeting: "Hi Ana",
+        paragraphs: [
+          "Thanks for the photos.",
+          "Kind regards,",
+          "The Team\nFirm",
+        ],
+      },
+      signOff,
+    ),
+    "Hi Ana,\n\nThanks for the photos.\n\nKind regards,\n\nThe Team",
+  );
+  // "With regards to" is a sentence, not a sign-off.
+  assert.equal(
+    composeReply(
+      {
+        greeting: "",
+        paragraphs: ["With regards to the gate, council meets Monday."],
+      },
+      signOff,
+    ),
+    "With regards to the gate, council meets Monday.\n\nKind regards,\n\nThe Team",
+  );
+  // A list inside a paragraph keeps its line breaks.
+  assert.equal(
+    composeReply(
+      {
+        greeting: "Hello Sam,",
+        paragraphs: ["Please send:\n- a photo\n- a time"],
+      },
+      null,
+    ),
+    "Hello Sam,\n\nPlease send:\n- a photo\n- a time",
+  );
 });

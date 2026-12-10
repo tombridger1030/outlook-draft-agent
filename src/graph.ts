@@ -1,11 +1,12 @@
 /**
  * The only way this agent talks to Microsoft Graph.
  *
- * It logs in as its own app (client credentials) and may make exactly four kinds of call, all on
- * the one mailbox it was given: list the Inbox, list one conversation, create a reply draft, and
- * update a message (a draft's body and category, or the agent's hidden marker on an email it has
- * handled). Anything else is refused here, before it leaves the process. The app is also never
- * granted Mail.Send, so Microsoft would refuse a send even if this check were wrong.
+ * It logs in as its own app (client credentials) and may make exactly five kinds of call, all on
+ * the one mailbox it was given: list the Inbox, list one conversation, create a reply draft, add a
+ * file to a draft, and update a message (a draft's body and category, or the agent's hidden
+ * marker on an email it has handled). Anything else is refused here, before it leaves the process.
+ * The app is also never granted Mail.Send, so Microsoft would refuse a send even if this check
+ * were wrong.
  */
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
@@ -31,6 +32,10 @@ const ALLOWED: ReadonlyArray<{ method: Method; path: RegExp }> = [
     path: /^\/users\/([^/]+)\/messages\/[A-Za-z0-9_=+-]+\/createReply$/u,
   },
   { method: "PATCH", path: /^\/users\/([^/]+)\/messages\/[A-Za-z0-9_=+-]+$/u },
+  {
+    method: "POST",
+    path: /^\/users\/([^/]+)\/messages\/[A-Za-z0-9_=+-]+\/attachments$/u,
+  },
 ];
 
 /** Fields a PATCH may set. A draft's recipients, or any email's folder, are not among them. */
@@ -38,6 +43,14 @@ const PATCHABLE = new Set([
   "body",
   "categories",
   "singleValueExtendedProperties",
+]);
+
+/** An attachment may only be a file the agent read itself: never a link or another email. */
+const FILE_ATTACHMENT = new Set([
+  "@odata.type",
+  "name",
+  "contentType",
+  "contentBytes",
 ]);
 
 export class GraphRefused extends Error {}
@@ -82,6 +95,21 @@ export function checkCall(
     if (keys.length === 0 || extra.length > 0) {
       throw new GraphRefused(
         `refused: a PATCH may only set ${[...PATCHABLE].join(", ")}`,
+      );
+    }
+  }
+  if (method === "POST" && path.endsWith("/attachments")) {
+    const fields =
+      typeof body === "object" && body !== null
+        ? (body as Record<string, unknown>)
+        : {};
+    const keys = Object.keys(fields);
+    if (
+      fields["@odata.type"] !== "#microsoft.graph.fileAttachment" ||
+      keys.some((k) => !FILE_ATTACHMENT.has(k))
+    ) {
+      throw new GraphRefused(
+        "refused: an attachment may only be a file (name, contentType, contentBytes)",
       );
     }
   }

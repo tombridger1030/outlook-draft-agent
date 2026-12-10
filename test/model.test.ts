@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { InboxEmail } from "../src/mailbox.ts";
 import {
   BadAnswer,
   decide,
+  dropTrailingCommas,
+  type Firm,
   parseDecision,
   requestExtra,
+  systemPrompt,
 } from "../src/model.ts";
 
 test("requestExtra accepts an object or nothing, and refuses anything else", () => {
@@ -47,7 +51,7 @@ test("extra request fields are sent but never replace the model or the messages"
         });
       },
     },
-    "",
+    { voice: "", library: [] },
     {
       id: "AAk=",
       conversationId: "C1",
@@ -67,24 +71,85 @@ test("extra request fields are sent but never replace the model or the messages"
   assert.equal(sent.model, "real-model");
   assert.equal(Array.isArray(sent.messages) && sent.messages.length, 2);
 });
-import type { InboxEmail } from "../src/mailbox.ts";
+const EM_DASH = String.fromCharCode(0x2014);
+const firm: Firm = {
+  voice:
+    "# Notes\n\nBe kind.\n\n## Sign-off\n\nKind regards,\n\nThe Team\nExample Strata\n",
+  library: [
+    { id: "bylaws", title: "Bylaws", about: "Fine for anyone." },
+    { id: "form-k", title: "Form K", about: "For new tenants." },
+  ],
+};
 
-test("parseDecision reads a draft, cleaned, even inside a code fence", () => {
+test("parseDecision assembles greeting, paragraphs and the firm's sign-off, even inside a code fence", () => {
   const decision = parseDecision(
-    '```json\n{"decision":"draft","category":"repair","reason":"leak","reply":"Hi Sam \u2014 we are on it."}\n```',
+    `\`\`\`json\n{"decision":"draft","category":"repair","reason":"leak","greeting":"Hi Sam","paragraphs":["We are on it ${EM_DASH} today.","Please send a photo."],"attachments":[]}\n\`\`\``,
+    firm,
   );
   assert.deepEqual(decision, {
     kind: "draft",
     category: "repair",
     reason: "leak",
-    reply: "Hi Sam, we are on it.",
+    reply:
+      "Hi Sam,\n\nWe are on it, today.\n\nPlease send a photo.\n\nKind regards,\n\nThe Team\nExample Strata",
+    attachments: [],
   });
+});
+
+test("parseDecision gives a one-paragraph answer its layout back", () => {
+  // What Qwen3 8B wrote on the laptop: greeting, body and sign-off in one run.
+  const decision = parseDecision(
+    '{"decision":"draft","category":"repair","reason":"gate","reply":"Hello Tom, We understand the gate is stuck open. Please confirm a time. Kind regards, Property Management Team Example Strata Management"}',
+    firm,
+  );
+  assert.equal(decision.kind, "draft");
+  assert.equal(
+    decision.kind === "draft" && decision.reply,
+    "Hello Tom,\n\nWe understand the gate is stuck open. Please confirm a time.\n\nKind regards,\n\nThe Team\nExample Strata",
+  );
+});
+
+test("parseDecision keeps library documents the model chose, once each", () => {
+  const decision = parseDecision(
+    '{"decision":"draft","category":"owner_question","reason":"bylaws","greeting":"Hi Ana,","paragraphs":["The bylaws are attached."],"attachments":["bylaws"," bylaws"]}',
+    firm,
+  );
+  assert.deepEqual(decision.kind === "draft" && decision.attachments, [
+    "bylaws",
+  ]);
+});
+
+test("parseDecision refuses documents that are not in the library, or too many", () => {
+  assert.throws(
+    () =>
+      parseDecision(
+        '{"decision":"draft","category":"other","reason":"x","paragraphs":["Attached."],"attachments":["secret-minutes"]}',
+        firm,
+      ),
+    BadAnswer,
+  );
+  assert.throws(
+    () =>
+      parseDecision(
+        '{"decision":"draft","category":"other","reason":"x","paragraphs":["Attached."],"attachments":["bylaws","form-k","x","y"]}',
+        {
+          ...firm,
+          library: ["bylaws", "form-k", "x", "y"].map((id) => ({
+            id,
+            title: id,
+            about: "",
+          })),
+        },
+      ),
+    BadAnswer,
+  );
 });
 
 test("parseDecision reads a skip and maps unknown categories to other", () => {
   assert.deepEqual(
     parseDecision(
-      '{"decision":"skip","category":"newsletter","reason":"ad","reply":""}',
+      '{"decision":"skip","category":"newsletter","reason":"ad","paragraphs":[]}',
+      firm,
     ),
     {
       kind: "skip",
@@ -94,25 +159,43 @@ test("parseDecision reads a skip and maps unknown categories to other", () => {
   );
 });
 
-test("parseDecision accepts real line breaks inside the reply string", () => {
+test("parseDecision accepts real line breaks inside strings", () => {
   const answer =
-    '{"decision": "draft", "category": "repair", "reason": "leak", "reply": "Hi Priya,\n\nPlease call.\tNow \\"please\\"."}';
-  assert.deepEqual(parseDecision(answer), {
-    kind: "draft",
-    category: "repair",
-    reason: "leak",
-    reply: 'Hi Priya,\n\nPlease call.\tNow "please".',
-  });
+    '{"decision": "draft", "category": "repair", "reason": "leak", "greeting": "Hi Priya,", "paragraphs": ["Please call.\nNow \\"please\\"."]}';
+  assert.equal(
+    (
+      parseDecision(answer, { ...firm, voice: "no sign-off here" }) as {
+        reply: string;
+      }
+    ).reply,
+    'Hi Priya,\n\nPlease call.\nNow "please".',
+  );
 });
 
 test("parseDecision refuses answers it cannot use", () => {
-  assert.throws(() => parseDecision("Sure! Here is the reply."), BadAnswer);
   assert.throws(
-    () => parseDecision('{"decision":"draft","category":"repair","reply":""}'),
+    () => parseDecision("Sure! Here is the reply.", firm),
     BadAnswer,
   );
-  assert.throws(() => parseDecision('{"decision":"maybe"}'), BadAnswer);
-  assert.throws(() => parseDecision("{not json}"), BadAnswer);
+  assert.throws(
+    () =>
+      parseDecision(
+        '{"decision":"draft","category":"repair","paragraphs":[""]}',
+        firm,
+      ),
+    BadAnswer,
+  );
+  assert.throws(() => parseDecision('{"decision":"maybe"}', firm), BadAnswer);
+  assert.throws(() => parseDecision("{not json}", firm), BadAnswer);
+});
+
+test("the prompt lists the library and says the sign-off is added by the agent", () => {
+  const prompt = systemPrompt(firm);
+  assert.match(prompt, /- bylaws: Bylaws\. Fine for anyone\./u);
+  assert.match(prompt, /sign-off is added after your last paragraph/u);
+  const bare = systemPrompt({ voice: "notes", library: [] });
+  assert.match(bare, /There is no document library/u);
+  assert.match(bare, /End the last paragraph with the sign-off/u);
 });
 
 const email: InboxEmail = {
@@ -153,7 +236,7 @@ test("decide sends the voice and the email, and an outage is not a BadAnswer", a
         });
       },
     },
-    "VOICE NOTES",
+    { voice: "VOICE NOTES", library: [] },
     email,
   );
   assert.deepEqual(ok.usage, { inputTokens: 10, outputTokens: 5 });
@@ -167,7 +250,7 @@ test("decide sends the voice and the email, and an outage is not a BadAnswer", a
       model: "m",
       fetch: async () => new Response("", { status: 503 }),
     },
-    "",
+    { voice: "", library: [] },
     email,
   );
   await assert.rejects(
@@ -181,8 +264,19 @@ test("decide sends the voice and the email, and an outage is not a BadAnswer", a
       model: "m",
       fetch: async () => new Response("{}", { status: 400 }),
     },
-    "",
+    { voice: "", library: [] },
     email,
   );
   await assert.rejects(refused, BadAnswer);
+});
+
+test("a trailing comma before ] or } is dropped, but never one inside a string", () => {
+  assert.equal(
+    dropTrailingCommas('{"a":["x", ],"b":1,}'),
+    '{"a":["x" ],"b":1}',
+  );
+  assert.equal(dropTrailingCommas('{"a":"one, ]"}'), '{"a":"one, ]"}');
+  const answer =
+    '{"decision":"draft","category":"trade","reason":"q","greeting":"Hello Mike,","paragraphs":["Thanks for the quote.", ],"attachments":[]}';
+  assert.equal(parseDecision(answer, firm).kind, "draft");
 });

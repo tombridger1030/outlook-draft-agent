@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { createAgent, type Log } from "./agent.ts";
 import { graphClient } from "./graph.ts";
+import { type LibraryEntry, loadLibrary } from "./library.ts";
 import { decide, requestExtra } from "./model.ts";
+import { signOffFrom } from "./text.ts";
 
 /**
  * Starts the agent: checks the mailbox every POLL_SECONDS and drafts replies until stopped.
@@ -34,10 +36,35 @@ function number(name: string, fallback: number): number {
 }
 
 const mailbox = required("MAILBOX");
+// The firm's own notes can live in a setting (a Fly secret, say), so they never enter the repo.
 const voiceFile =
   process.env.VOICE_FILE?.trim() ||
   new URL("../voice.md", import.meta.url).pathname;
-const voice = readFileSync(voiceFile, "utf8");
+const voiceNotes = process.env.VOICE_NOTES?.trim() ?? "";
+const voice = voiceNotes !== "" ? voiceNotes : readFileSync(voiceFile, "utf8");
+const libraryDir = process.env.LIBRARY_DIR?.trim() ?? "";
+let library: LibraryEntry[] = [];
+if (libraryDir !== "") {
+  try {
+    library = loadLibrary(libraryDir);
+  } catch (error) {
+    log("config_invalid", {
+      name: "LIBRARY_DIR",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    process.exit(1);
+  }
+}
+// A Windows time zone name: Graph reads "America/Vancouver" without complaint but gets the hour
+// wrong, so names with a slash are refused.
+const timeZone = process.env.TIME_ZONE?.trim() || null;
+if (timeZone !== null && !/^[A-Za-z][A-Za-z0-9 .+()-]*$/u.test(timeZone)) {
+  log("config_invalid", {
+    name: "TIME_ZONE",
+    hint: 'use a Windows time zone name, such as "Pacific Standard Time"',
+  });
+  process.exit(1);
+}
 const graph = graphClient({
   tenantId: required("MS_TENANT_ID"),
   clientId: required("MS_CLIENT_ID"),
@@ -60,11 +87,13 @@ const dryRun = process.env.DRY_RUN?.trim().toLowerCase() === "true";
 
 const agent = createAgent(
   graph,
-  (email) => decide(model, voice, email),
+  (email) => decide(model, { voice, library }, email),
   {
     lookbackHours: number("LOOKBACK_HOURS", 24),
     category: process.env.DRAFT_CATEGORY?.trim() || "AI draft",
     voice,
+    library,
+    timeZone,
     dryRun,
   },
   log,
@@ -85,7 +114,16 @@ async function poll(): Promise<boolean> {
   }
 }
 
-log("started", { mailbox, model: model.model, pollSeconds, dryRun });
+log("started", {
+  mailbox,
+  model: model.model,
+  pollSeconds,
+  dryRun,
+  notes: voiceNotes !== "" ? "VOICE_NOTES" : voiceFile,
+  signOff: signOffFrom(voice) !== null,
+  documents: library.length,
+  timeZone: timeZone ?? "UTC",
+});
 if (process.argv.includes("--once")) {
   process.exitCode = (await poll()) ? 0 : 1;
 } else {

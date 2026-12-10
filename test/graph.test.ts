@@ -4,7 +4,7 @@ import { checkCall, GraphRefused, graphClient } from "../src/graph.ts";
 
 const box = "office@firm.example";
 
-test("the four allowed calls pass on the configured mailbox", () => {
+test("the read, draft and marker calls pass on the configured mailbox", () => {
   checkCall("GET", `/users/${box}/mailFolders/inbox/messages`, undefined, box);
   checkCall("GET", `/users/${box}/messages`, undefined, box);
   checkCall("POST", `/users/${box}/messages/AAMkAD-x_y=/createReply`, {}, box);
@@ -122,4 +122,41 @@ test("logs in once and reuses the token", async () => {
   await graph.call({ method: "GET", path: `/users/${box}/messages` });
   await graph.call({ method: "GET", path: `/users/${box}/messages` });
   assert.deepEqual(seen, ["token", "graph", "graph"]);
+});
+
+test("a file may be attached to a message, but never a link or another email", () => {
+  const file = {
+    "@odata.type": "#microsoft.graph.fileAttachment",
+    name: "bylaws.pdf",
+    contentType: "application/pdf",
+    contentBytes: "JVBERi0=",
+  };
+  checkCall("POST", `/users/${box}/messages/AAMk=/attachments`, file, box);
+  for (const body of [
+    { ...file, "@odata.type": "#microsoft.graph.referenceAttachment" },
+    { "@odata.type": "#microsoft.graph.itemAttachment", name: "x" },
+    { ...file, isInline: true },
+    undefined,
+  ]) {
+    assert.throws(
+      () =>
+        checkCall(
+          "POST",
+          `/users/${box}/messages/AAMk=/attachments`,
+          body,
+          box,
+        ),
+      GraphRefused,
+    );
+  }
+  assert.throws(
+    () =>
+      checkCall(
+        "POST",
+        "/users/someone@else.example/messages/AAMk=/attachments",
+        file,
+        box,
+      ),
+    GraphRefused,
+  );
 });

@@ -1,0 +1,54 @@
+Certificate of Insurance, 1 December 2026 to 30 November 2027, The Owners, Strata Plan SAMPLE-001 (Harbourside Gardens)
+
+This is a summary of the strata corporation's insurance, prepared by the strata manager from the
+policy. It is not the policy. The policy wording governs.
+
+# Policy details
+
+| Named insured | The Owners, Strata Plan SAMPLE-001 (Harbourside Gardens), 100 Sample Street, North Vancouver, BC
+| Other named insureds | The owners and tenants of the strata lots, and the people who normally occupy them (section 155 of the Act)
+| Insurer | Sample Mutual Insurance (fictional)
+| Policy number | SAMPLE-POL-0001
+| Broker | Example Insurance Brokers (SAMPLE)
+| Policy period | 1 December 2026 to 30 November 2027 (12:01 a.m. at the location)
+| Property insured | The 15-storey tower with 60 strata lots, the common property and the common assets, and fixtures built or installed by the owner developer as part of the original construction (section 149 of the Act)
+| Basis of valuation | Full replacement cost
+| Building replacement cost | $48,500,000
+
+# Coverage and deductibles
+
+|| Coverage | Limit | Deductible
+| Property: all perils except those listed below | $48,500,000 | $25,000
+| Water damage (escape of water from plumbing, appliances or sprinklers) | $48,500,000 | $50,000
+| Sewer backup | $1,000,000 | $50,000
+| Flood (overland water) | $5,000,000 | $100,000
+| Earthquake | $20,000,000 | 15% of the replacement cost of the damaged property
+| Equipment breakdown (including the elevators and boilers) | $5,000,000 | $10,000
+| Commercial general liability (per occurrence) | $10,000,000 | $1,000
+| Directors and officers (council) liability | $5,000,000 | $5,000
+| Crime (including employee dishonesty) | $500,000 | $2,500
+
+# Notes
+
+- Water damage deductible: $50,000 for each claim. If the loss comes from a strata lot and the owner
+  is responsible for it, the strata corporation may recover the deductible from that owner (section
+  158(2) of the Act). Owners should ask their own insurer about "loss assessment" and "deductible"
+  cover.
+- Earthquake deductible: 15% of the replacement cost of the property damaged. For the whole building
+  that would be 15% of $48,500,000, which is $7,275,000.
+- Liability: the commercial general liability limit of $10,000,000 is above the $2,000,000 minimum
+  the Strata Property Regulation requires (section 9.2).
+- What the policy does not cover: an owner's contents, personal belongings and improvements to a
+  strata lot, and an owner's liability. Each owner or tenant should carry their own policy (section
+  161 of the Act).
+- Changes since the last policy period: the premium increased by about 9%. The limits and
+  deductibles listed above are unchanged. The strata corporation tells owners of material changes to
+  the insurance as soon as feasible (section 154 of the Act).
+- Claims: owners and tenants should report any damage in or near their strata lot to the strata
+  manager at once, before arranging repairs.
+
+Prepared by N. Aldous, Example Strata Management (SAMPLE), 1 December 2026.
+
+Based on: sections 149 to 158 and 161 of the Strata Property Act, SBC 1998, c. 43, and sections 9.1
+and 9.2 of the Strata Property Regulation, B.C. Reg. 43/2000, at bclaws.gov.bc.ca. The insurer,
+policy and figures are invented.

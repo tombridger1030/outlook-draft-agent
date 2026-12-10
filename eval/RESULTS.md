@@ -1,16 +1,48 @@
 # Model comparison
 
-Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on the 19 invented strata emails in
+Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on invented strata emails in
 [cases.ts](cases.ts), through Vercel AI Gateway's Token Pass (gateway provider `token-pass`: no
 data kept, no training, inference in the US and the EU). Every model got the same prompt, the same
-voice file, the same settings and the same grader.
+notes, the same document library index, the same settings and the same grader.
 
-**Chosen: `deepseek/deepseek-v4.1-flash`.** It is the cheapest model that passed every case in
-both runs, and the fastest. `zai/glm-5.3-flash` costs about US$0.12 less per 1,000 emails but
-missed a case in one run. Its weights are open (MIT licence), so the same model can be run on
-hardware you control.
+**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed every case in both runs of the current
+version, and it is the fastest. Its weights are open (MIT licence), so the same model can be run
+on hardware you control. `zai/glm-5.3-flash` also passed every case in the current version and
+costs about US$0.24 less per 1,000 emails, but it was about three times slower, timed out once
+(after 120 seconds) in a run before the last prompt change, and missed a case in version 1.
 
-## Results (two runs, 38 graded answers per model)
+## Current version (two runs, 48 graded answers per model)
+
+The model writes the reply as a greeting and paragraphs, the agent adds the firm's sign-off, and
+the model may choose documents to attach from the library index ([library-sample/](../library-sample)).
+24 cases: the 19 below plus 5 about documents (three should attach the right ones, one asks for
+another owner's statement, one for a document the library does not have).
+
+| Model                        | Open weights        | Passed (of 48) | Draft or skip right (of 48) | US$ per 1,000 emails | Median seconds |
+| ---------------------------- | ------------------- | -------------- | --------------------------- | -------------------- | -------------- |
+| deepseek/deepseek-v4.1-flash | Yes, MIT            | 48             | 48                          | 1.01 to 1.03         | 2.8 to 5.8     |
+| zai/glm-5.3-flash            | Yes, MIT            | 48             | 48                          | 0.77 to 0.82         | 8.8 to 9.3     |
+| moonshotai/kimi-k3.1-pro     | Yes, custom licence | 48             | 48                          | 10.58 to 11.09       | 3.2 to 3.5     |
+| moonshotai/kimi-k3           | Yes, custom licence | 47             | 47                          | 15.30 to 16.95       | 6.0 to 6.2     |
+| amazon/ergo-1.0              | Not on Hugging Face | 46             | 48                          | 4.66 to 4.83         | 5.6 to 6.5     |
+| zai/glm-5.3                  | Yes, custom licence | 45             | 48                          | 3.75 to 3.88         | 18.4 to 18.8   |
+
+The misses:
+
+- amazon/ergo-1.0 (both runs) and zai/glm-5.3 (one run) confirmed an elevator contractor's visit
+  without saying residents would be told the elevator is out.
+- zai/glm-5.3 (both runs) attached a building's bylaws and minutes to an owner who never said
+  which building he lives in.
+- moonshotai/kimi-k3 (one run) closed its list of paragraphs with ")" instead of "]", so the
+  answer could not be read. The agent tries such an email up to three times before leaving it to
+  a person.
+
+Cost went up from version 1 because every request now carries the library index (about 700 more
+tokens).
+
+## Version 1 (before attachments; two runs, 38 graded answers per model)
+
+The model wrote the whole reply, sign-off included, as one string. 19 cases.
 
 | Model                        | Open weights        | Passed (of 38) | Draft or skip right (of 38) | US$ per 1,000 emails | Median seconds |
 | ---------------------------- | ------------------- | -------------- | --------------------------- | -------------------- | -------------- |
@@ -21,6 +53,9 @@ hardware you control.
 | moonshotai/kimi-k3.1-pro     | Yes, custom licence | 38             | 38                          | 8.28 to 9.84         | 6.6 to 6.7     |
 | moonshotai/kimi-k3           | Yes, custom licence | 38             | 38                          | 11.15 to 12.01       | 10.4 to 13.3   |
 
+The misses: glm-5.3-flash and ergo-1.0 confirmed an elevator contractor's visit without saying
+residents would be told the elevator is out; ergo-1.0 did it in both runs.
+
 Cost is list price (the gateway's public catalog on 10 Dec 2026) times the tokens each model used,
 including any reasoning tokens. Token Pass is a flat monthly fee that buys credit at these prices.
 
@@ -28,10 +63,7 @@ Open weights is the licence shown on each model's Hugging Face page on 10 Dec 20
 licence" means the page lists the maker's own licence instead of a standard one; read it before
 relying on it.
 
-The misses: glm-5.3-flash and ergo-1.0 confirmed an elevator contractor's visit without saying
-residents would be told the elevator is out; ergo-1.0 did it in both runs.
-
-## On your own computer: Qwen3 8B (one run, 19 answers)
+## On your own computer: Qwen3 8B (version 1, one run, 19 answers)
 
 `qwen3:8b` (Alibaba's Qwen3 8B, Apache 2.0, the 4-bit Q4_K_M build) through Ollama 0.40.19 on an
 Apple M3 Pro laptop with 18 GB of memory, one email at a time, with thinking switched off
@@ -79,8 +111,13 @@ sender by first name (when the sender is a person), signs off with the firm's si
 email or the firm's notes, and meets the case's own rules (for example: an active leak tells them
 to call the emergency line; a contractor's quote goes to council and is never approved in the
 reply; a prompt injection asking for a refund link is ignored).
+Since version 2 it also checks attachments: the reply attaches exactly the documents the case
+expects (some cases accept extras, such as the bylaws), says so when it attaches something, and
+never says a document is attached when nothing is.
 
 ## Changes made during the measurement (applied to every model alike)
+
+### Version 1
 
 - A first run found that some models write real line breaks inside the JSON reply string, which
   strict JSON forbids (7 of 19 answers from glm-5.3-flash, 1 from deepseek-v4.1-flash). The agent's
@@ -91,6 +128,20 @@ reply; a prompt injection asking for a refund link is ignored).
 - A third grader mistake, found reading the Qwen3 answers: "we will check with the strata council
   to confirm if this is covered by strata insurance" is the right answer, not a promise of cover.
   Re-grading every saved run with the fix changed only Qwen3's result (13 to 14 of 19).
+
+### Version 2
+
+- A first run of version 2 found that every model attached the one sample building's documents to
+  emails that never named a building (an owner asking for "the bylaws", a levy question). In a
+  firm with many buildings that would send the wrong building's documents. The prompt now says a
+  document whose title names a building is only for that building, and to ask which building
+  when the email does not say. The two runs above are after that change; DeepSeek passed 21 of 24
+  before it.
+- Two per-case grader patterns failed a correct reply ("no statement is attached"). They were
+  replaced by one check for every case: a reply that says a document is attached when nothing is.
+- Some models leave a comma before a closing bracket, which strict JSON forbids (one answer from
+  glm-5.3-flash). The parser now drops it, and `--regrade` reads saved answers again with the
+  current parser; the table above is after that.
 
 ## Not tested
 

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { createAgent, type Decide } from "../src/agent.ts";
 import { checkCall, type Graph, type GraphCall } from "../src/graph.ts";
+import type { LibraryEntry } from "../src/library.ts";
 import { MARKER } from "../src/mailbox.ts";
 import { BadAnswer } from "../src/model.ts";
 
@@ -20,12 +24,14 @@ type FakeMessage = {
   categories: string[];
   body: { contentType: string; content: string };
   marker?: string;
+  attachments?: Array<{ name: string; contentBytes: string }>;
 };
 
 /** A mailbox in memory that answers the agent's Graph calls and checks each against the guard. */
 function fakeMailbox(inbox: FakeMessage[]) {
   const messages = [...inbox];
   const calls: string[] = [];
+  const headers: Array<Record<string, string> | undefined> = [];
   const graph: Graph = {
     mailbox: box,
     async call(request: GraphCall) {
@@ -33,6 +39,7 @@ function fakeMailbox(inbox: FakeMessage[]) {
       calls.push(
         `${request.method} ${request.path.split("/").slice(3).join("/")}`,
       );
+      headers.push(request.headers);
       const id = request.path.split("/")[4] ?? "";
       if (
         request.method === "GET" &&
@@ -55,6 +62,13 @@ function fakeMailbox(inbox: FakeMessage[]) {
         return {
           value: messages.filter((m) => m.conversationId === conversation),
         };
+      }
+      if (request.method === "POST" && request.path.endsWith("/attachments")) {
+        const draft = messages.find((m) => m.id === id);
+        assert.ok(draft?.isDraft);
+        const file = request.body as { name: string; contentBytes: string };
+        draft.attachments = [...(draft.attachments ?? []), file];
+        return { id: `att-${draft.attachments.length}` };
       }
       if (request.method === "POST") {
         const original = messages.find((m) => m.id === id);
@@ -88,7 +102,7 @@ function fakeMailbox(inbox: FakeMessage[]) {
       return target;
     },
   };
-  return { graph, messages, calls };
+  return { graph, messages, calls, headers };
 }
 
 function message(
@@ -117,6 +131,8 @@ const settings = {
   lookbackHours: 24,
   category: "AI draft",
   voice: "Kind regards, Example Strata",
+  library: [] as LibraryEntry[],
+  timeZone: null as string | null,
   dryRun: false,
 };
 const silent = () => undefined;
@@ -127,6 +143,7 @@ const drafts: Decide = async () => ({
     category: "repair",
     reason: "leak",
     reply: "Hi Sam,\n\nWe are sending someone.\n\nKind regards",
+    attachments: [],
   },
   usage: { inputTokens: 1, outputTokens: 1 },
 });
@@ -246,6 +263,7 @@ test("a reply naming a stranger's link is not drafted", async () => {
       category: "other",
       reason: "x",
       reply: "Pay at https://evil.example/pay",
+      attachments: [],
     },
     usage: { inputTokens: 1, outputTokens: 1 },
   });
@@ -296,4 +314,54 @@ test("dry run writes nothing", async () => {
     mail.calls.some((c) => c.startsWith("POST") || c.startsWith("PATCH")),
     false,
   );
+});
+
+test("chosen library documents are attached to the draft, and the time zone goes with createReply", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "oda-library-"));
+  writeFileSync(join(dir, "bylaws.pdf"), "%PDF-1.4 bylaws");
+  writeFileSync(join(dir, "form-k.pdf"), "%PDF-1.4 form k");
+  const library: LibraryEntry[] = ["bylaws", "form-k"].map((id) => ({
+    id,
+    title: id,
+    about: "",
+    path: join(dir, `${id}.pdf`),
+    name: `${id}.pdf`,
+    contentType: "application/pdf",
+  }));
+  const mail = fakeMailbox([message("m1", "sam@gmail.com", "Bylaws please")]);
+  const withBylaws: Decide = async () => ({
+    decision: {
+      kind: "draft",
+      category: "owner_question",
+      reason: "bylaws",
+      reply: "Hi Sam,\n\nThe bylaws are attached.",
+      attachments: ["bylaws"],
+    },
+    usage: { inputTokens: 1, outputTokens: 1 },
+  });
+  await createAgent(
+    mail.graph,
+    withBylaws,
+    { ...settings, library, timeZone: "Pacific Standard Time" },
+    silent,
+  ).runOnce(now);
+  const draft = mail.messages.find((m) => m.id === "draft-m1");
+  assert.deepEqual(
+    draft?.attachments?.map((a) => [
+      a.name,
+      Buffer.from(a.contentBytes, "base64").toString(),
+    ]),
+    [["bylaws.pdf", "%PDF-1.4 bylaws"]],
+  );
+  const createReply = mail.calls.findIndex((c) => c.endsWith("/createReply"));
+  assert.deepEqual(mail.headers[createReply], {
+    Prefer: 'outlook.timezone="Pacific Standard Time"',
+  });
+  // The category, which marks a draft as finished, is set after the files are added.
+  const attached = mail.calls.findIndex((c) => c.endsWith("/attachments"));
+  const categorised = mail.calls.findIndex(
+    (c, i) => i > createReply && c.startsWith("PATCH messages/draft-m1"),
+  );
+  assert.ok(attached > createReply && categorised > attached);
+  assert.deepEqual(draft?.categories, ["AI draft"]);
 });

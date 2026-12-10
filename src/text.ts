@@ -22,6 +22,96 @@ export function hasEmDash(text: string): boolean {
   return text.includes(EM_DASH);
 }
 
+/**
+ * The text under the firm's notes' "Sign-off" heading (any heading level), up to the next
+ * heading, or null when the notes have none. Pure.
+ *
+ *   signOffFrom("# Notes\n...\n## Sign-off\n\nKind regards,\n\nThe Team\n") -> "Kind regards,\n\nThe Team"
+ */
+export function signOffFrom(notes: string): string | null {
+  const heading = /^#{1,6}[ \t]*sign[ -]?off[ \t]*$/imu.exec(notes);
+  if (heading === null) return null;
+  const rest = notes.slice(heading.index + heading[0].length);
+  const next = /^#{1,6}[ \t]/mu.exec(rest);
+  const text = (next === null ? rest : rest.slice(0, next.index)).trim();
+  return text === "" ? null : text;
+}
+
+/** "Kind regards" and the like, where a model starts its own sign-off ("regards to" is not one). */
+const CLOSING =
+  /\b(?:(?:kind|best|warm|warmest|with kind)\s+regards|regards|sincerely|yours truly|best wishes)\b(?!\s+to\b)/giu;
+
+/** Where a model's own sign-off starts in the last few paragraphs, or null. */
+function modelSignOff(
+  paragraphs: readonly string[],
+): { paragraph: number; at: number } | null {
+  for (
+    let i = paragraphs.length - 1;
+    i >= Math.max(0, paragraphs.length - 3);
+    i--
+  ) {
+    const text = paragraphs[i] ?? "";
+    const closings = [...text.matchAll(CLOSING)].filter(
+      // Only at the start of a sentence or line, never mid-sentence.
+      (m) => m.index === 0 || /[.!?:\n]\s*$/u.test(text.slice(0, m.index)),
+    );
+    const closing = closings[closings.length - 1];
+    if (closing === undefined) continue;
+    const after =
+      words(text.slice(closing.index)) +
+      paragraphs.slice(i + 1).reduce((n, p) => n + words(p), 0);
+    return after <= 20 ? { paragraph: i, at: closing.index } : null;
+  }
+  return null;
+}
+
+/** "Hello Sam," at the start of a paragraph that goes on with the reply. */
+const INLINE_GREETING =
+  /^((?:hi|hello|dear|good (?:morning|afternoon|evening))(?:[ \t]+[^\s,!?:;]+){0,3})[ \t]*[,!:][ \t]*\n?(?=\S)/iu;
+
+function words(text: string): number {
+  return text.split(/\s+/u).filter((w) => w !== "").length;
+}
+
+/**
+ * Builds the draft text the same way whatever model wrote it: the greeting on its own line, each
+ * paragraph separated by a blank line, then the firm's sign-off exactly as the notes give it. A
+ * sign-off the model wrote itself is removed first, so it never appears twice or run into the
+ * last sentence. With no sign-off in the notes, the model's own ending is kept. Pure.
+ *
+ *   composeReply({ greeting: "", paragraphs: ["Hello Tom, the gate is noted. Kind regards, Team X"] }, "Kind regards,\nTeam X")
+ *     -> "Hello Tom,\n\nthe gate is noted.\n\nKind regards,\nTeam X"
+ */
+export function composeReply(
+  parts: { greeting: string; paragraphs: readonly string[] },
+  signOff: string | null,
+): string {
+  let greeting = cleanReply(parts.greeting);
+  const paragraphs = parts.paragraphs
+    .flatMap((p) => cleanReply(p).split(/\n{2,}/u))
+    .map((p) => p.trim())
+    .filter((p) => p !== "");
+  const first = paragraphs[0];
+  if (greeting === "" && first !== undefined) {
+    const inline = INLINE_GREETING.exec(first);
+    if (inline !== null && inline[1] !== undefined) {
+      greeting = inline[1];
+      paragraphs[0] = first.slice(inline[0].length).trim();
+      if (paragraphs[0] === "") paragraphs.shift();
+    }
+  }
+  if (greeting !== "" && !/[,!:]$/u.test(greeting)) greeting += ",";
+  const own = signOff === null ? null : modelSignOff(paragraphs);
+  if (own !== null) {
+    const kept = (paragraphs[own.paragraph] ?? "").slice(0, own.at).trim();
+    paragraphs.splice(own.paragraph);
+    if (kept !== "") paragraphs.push(kept);
+  }
+  return [greeting, ...paragraphs, signOff ?? ""]
+    .filter((part) => part !== "")
+    .join("\n\n");
+}
+
 function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")

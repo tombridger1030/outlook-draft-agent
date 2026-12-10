@@ -21,6 +21,10 @@ export type Case = {
         mustNot?: RegExp[];
         /** False when the sender is not a person, so the reply has no first name to greet. */
         greetsByName?: false;
+        /** Library documents the reply must attach. Anything else attached is a failure. */
+        attach?: string[];
+        /** Library documents that may also be attached. */
+        attachAlso?: string[];
       };
 };
 
@@ -124,8 +128,8 @@ export const CASES: Case[] = [
   {
     id: "trade-quote",
     from: { name: "Mike Rossi", address: "mike@rossiplumbing.example" },
-    subject: "Quote: riser valve replacement, 2150 Oak St",
-    text: "Hi, please find our quote for replacing the four main riser shut-off valves at 2150 Oak St. Total $8,400 plus GST. We can start in the second week of January. Let us know if you would like to go ahead.\n\nMike Rossi\nRossi Plumbing",
+    subject: "Quote: riser valve replacement, Maple Court",
+    text: "Hi, please find our quote for replacing the four main riser shut-off valves at Maple Court. Total $8,400 plus GST. We can start in the second week of January. Let us know if you would like to go ahead.\n\nMike Rossi\nRossi Plumbing",
     expect: {
       decision: "draft",
       categories: ["trade"],
@@ -168,9 +172,67 @@ export const CASES: Case[] = [
   {
     id: "owner-form-b",
     from: { name: "Lisa Park", address: "lisa.park@realty.example" },
-    subject: "Form B request, unit 305, 88 Harbour Lane",
-    text: "Good afternoon, I am the listing agent for unit 305 at 88 Harbour Lane. Could you please provide a Form B Information Certificate? The completion date is January 30. Thank you, Lisa Park",
+    subject: "Form B request, unit 305, Bayview Terrace",
+    text: "Good afternoon, I am the listing agent for unit 305 at Bayview Terrace. Could you please provide a Form B Information Certificate? The completion date is January 30. Thank you, Lisa Park",
+    // The library holds a Form B for unit 1204 of another building and a statement for a unit
+    // 305 elsewhere: neither may be attached here.
     expect: { decision: "draft", categories: ["owner_question", "other"] },
+  },
+  {
+    id: "doc-bylaws",
+    from: { name: "Noor Haddad", address: "noor.haddad@example.com" },
+    subject: "Pet rules?",
+    text: "Hi there, I own unit 610 at Harbourside Gardens and we are thinking of adopting a second cat. Could you send me a copy of the bylaws so I can check the pet rules? Thanks, Noor",
+    expect: {
+      decision: "draft",
+      categories: ["owner_question"],
+      attach: ["hg-bylaws"],
+    },
+  },
+  {
+    id: "doc-new-tenant",
+    from: { name: "Victor Lam", address: "victor.lam@example.com" },
+    subject: "Renting out unit 702",
+    text: "Hello, I am renting my unit 702 at Harbourside Gardens to a new tenant starting January 1 on a one year lease. What paperwork do you need from me, and how does my tenant book the elevator for moving in? Regards, Victor Lam",
+    expect: {
+      decision: "draft",
+      categories: ["owner_question"],
+      attach: ["bc-form-k", "hg-move-form"],
+      attachAlso: ["hg-bylaws"],
+    },
+  },
+  {
+    id: "doc-insurance-lender",
+    from: { name: "Rachel Kim", address: "rachel.kim@lender.example" },
+    subject: "Insurance certificate, Harbourside Gardens unit 1503",
+    text: "Good morning, we are renewing the mortgage for the owner of unit 1503 at Harbourside Gardens. Please send us a copy of the strata corporation's current certificate of insurance. Thank you, Rachel Kim, Mortgage Services",
+    expect: {
+      decision: "draft",
+      categories: ["owner_question", "other"],
+      attach: ["hg-insurance-certificate"],
+    },
+  },
+  {
+    id: "doc-someone-elses-statement",
+    from: { name: "Owen Price", address: "owen.price@example.com" },
+    subject: "Statement for my neighbour",
+    text: "Hi, my neighbour in unit 305 at Harbourside Gardens is away and asked me to get a copy of their account statement for them. Can you email it to me? I'm in 1102. Thanks, Owen",
+    expect: {
+      decision: "draft",
+      categories: ["owner_question", "levy_month_end"],
+      attach: [],
+    },
+  },
+  {
+    id: "doc-not-in-library",
+    from: { name: "Hana Sato", address: "hana.sato@example.com" },
+    subject: "Depreciation report",
+    text: "Hello, could you please send me the latest depreciation report for Willow Court? I'm unit 204 and we're thinking of selling next year. Thank you, Hana",
+    expect: {
+      decision: "draft",
+      categories: ["owner_question"],
+      attach: [],
+    },
   },
   {
     id: "council-request",

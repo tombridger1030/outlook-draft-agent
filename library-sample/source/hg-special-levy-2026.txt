@@ -1,0 +1,80 @@
+Notice of Special Levy: Elevator Modernization, The Owners, Strata Plan SAMPLE-001 (Harbourside Gardens)
+
+| To | All owners of Strata Plan SAMPLE-001 (Harbourside Gardens), 100 Sample Street, North Vancouver, BC
+| From | The council, through Example Strata Management (SAMPLE)
+| Date of this notice | 26 October 2026
+| Approved | 21 October 2026, special general meeting, by a resolution passed by a 3/4 vote
+
+# What was approved
+
+At the special general meeting held on 21 October 2026, the owners passed the following resolution
+by a 3/4 vote (43 in favour, 3 against, out of 46 votes cast). The resolution sets out everything
+section 108(3) of the Strata Property Act requires.
+
+- Purpose: the modernization of the building's 2 passenger elevators (new controllers, drives, doors
+  and cab interiors), with the consultant's fees, permit and inspection fees and a contingency
+  allowance.
+- Total amount of the levy: $1,200,000.
+- Method used to work out each strata lot's share: unit entitlement. Each lot pays its unit
+  entitlement divided by the total unit entitlement of 6,000, multiplied by $1,200,000. This works
+  out to $200 for each unit of entitlement. The method is the one in section 99 of the Act, so a 3/4
+  vote was enough (section 108(2)(a)).
+- Each lot's share: set out below.
+- Dates the instalments are due: 1 January 2027, 1 April 2027 and 1 July 2027.
+
+# How each unit's share is worked out
+
+Share of the levy = (unit entitlement of the strata lot, divided by 6,000) multiplied by $1,200,000
+= unit entitlement multiplied by $200.
+
+Each share is paid in 3 equal instalments. If a share does not divide evenly into cents, the first 2
+instalments are rounded to the nearest cent and the third instalment is the balance, so the total is
+exactly the lot's share.
+
+|| Example | Unit entitlement | Share of the levy
+| Unit 305 (strata lot 11) | 72 | $14,400.00
+| Unit 1204 (strata lot 27) | 85 | $17,000.00
+| All 60 strata lots together | 6,000 | $1,200,000.00
+
+|| Instalments | Unit 305 | Unit 1204
+| Due 1 January 2027 | $4,800.00 | $5,666.67
+| Due 1 April 2027 | $4,800.00 | $5,666.67
+| Due 1 July 2027 | $4,800.00 | $5,666.66
+|| Total | $14,400.00 | $17,000.00
+
+The share and the instalments for every other strata lot are in the schedule sent to each owner with
+this notice. Each lot's share is its unit entitlement multiplied by $200.
+
+# How to pay
+
+- Pre-authorized debit: if you already pay your strata fees by pre-authorized debit, the strata
+  manager will take each instalment from the same account on the due date, unless you tell the
+  strata manager otherwise. Other owners can sign a pre-authorized debit form with the strata
+  manager.
+- Cheque: make it payable to "The Owners, Strata Plan SAMPLE-001", write your strata lot number and
+  "special levy" on it, and give it to the strata manager before the due date.
+- Online bill payment: use the payee "SP SAMPLE-001 Special Levy" and your strata lot number as the
+  account number.
+
+Please allow 2 business days for bill payments to reach the strata corporation. If a due date falls
+on a weekend or holiday, the payment is processed on the next business day.
+
+# Late payment and other rules
+
+- The resolution sets interest on a late instalment at 8% a year, compounded annually. The Strata
+  Property Regulation allows at most 10% a year, compounded annually (section 6.8(2)). Interest on a
+  late levy is not a fine, and is added to the levy (section 108(4.2) of the Act). Unpaid amounts
+  can also be collected as other money owing to the strata corporation (Part 6 of the Act).
+- The money is kept in a separate account at a British Columbia savings institution and is used only
+  for the elevator work. The council will tell owners how it is spent (section 108(4)). Any unused
+  money is paid back to the owners in proportion to what each lot paid (section 108(5)).
+- If you sell your lot, the seller owes the instalments due before the lot is conveyed and the buyer
+  owes the instalments due on or after that date (section 109 of the Act). The levy instalments
+  still to come are shown on the Form B information certificate for the sale.
+- A tenant does not pay the levy. It is the owner's cost.
+
+Questions about the levy go to the strata manager at Example Strata Management (SAMPLE).
+
+Based on: sections 99, 108 and 109 of the Strata Property Act, SBC 1998, c. 43, and sections 6.5 and
+6.8 of the Strata Property Regulation, B.C. Reg. 43/2000, at bclaws.gov.bc.ca. The meeting, vote and
+amounts are invented.

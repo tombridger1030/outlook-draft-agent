@@ -1,4 +1,5 @@
 import type { Graph } from "./graph.ts";
+import { attachmentOf, type LibraryEntry } from "./library.ts";
 import {
   conversationState,
   type InboxEmail,
@@ -16,6 +17,10 @@ export type AgentSettings = {
   lookbackHours: number;
   category: string;
   voice: string;
+  /** Documents a reply may attach. */
+  library: readonly LibraryEntry[];
+  /** Windows time zone name for the quoted original's "Sent:" line; null keeps UTC. */
+  timeZone: string | null;
   /** Log what would happen without writing drafts or markers. */
   dryRun: boolean;
 };
@@ -85,15 +90,21 @@ export function createAgent(
         email: short,
         category: decision.category,
         reply: decision.reply,
+        attachments: decision.attachments,
         ...usage,
       });
       return "drafted";
     }
+    // parseDecision accepts only ids in the library, so every id is found here.
+    const files = settings.library
+      .filter((d) => decision.attachments.includes(d.id))
+      .map(attachmentOf);
     const draft = await saveDraft(
       graph,
       email,
       decision.reply,
       settings.category,
+      { timeZone: settings.timeZone, attachments: files },
     );
     await mark(email, `drafted:${decision.category}`);
     log("drafted", {
@@ -101,6 +112,7 @@ export function createAgent(
       draft: draft.id.slice(-12),
       category: decision.category,
       to: draft.to.length,
+      attachments: decision.attachments,
       ...usage,
     });
     return "drafted";

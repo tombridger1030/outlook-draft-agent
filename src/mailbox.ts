@@ -97,26 +97,51 @@ export async function conversationState(
   return answered ? "answered" : "open";
 }
 
+/** A file to add to a draft, in Graph's fileAttachment shape. */
+export type FileAttachment = {
+  "@odata.type": "#microsoft.graph.fileAttachment";
+  name: string;
+  contentType: string;
+  contentBytes: string;
+};
+
 /**
  * Saves `reply` as a draft reply to `email` in the mailbox's own Drafts: Graph's createReply makes
  * a threaded draft addressed to the sender (or their Reply-To) with the original quoted below,
- * and the reply text goes above the quote. Returns the draft's id. Never sends.
+ * and the reply text goes above the quote. Files in `attachments` are added to the draft. With a
+ * `timeZone` (a Windows time zone name such as "Pacific Standard Time"), the quoted original's
+ * "Sent:" line is in that zone instead of UTC. The category is set last, so a draft carrying it
+ * is complete. Returns the draft's id. Never sends.
  */
 export async function saveDraft(
   graph: Graph,
   email: InboxEmail,
   reply: string,
   category: string,
+  extras: {
+    timeZone?: string | null;
+    attachments?: readonly FileAttachment[];
+  } = {},
 ): Promise<{ id: string; to: string[] }> {
   const created = await graph.call({
     method: "POST",
     path: `/users/${graph.mailbox}/messages/${email.id}/createReply`,
     body: {},
+    ...(extras.timeZone
+      ? { headers: { Prefer: `outlook.timezone="${extras.timeZone}"` } }
+      : {}),
   });
   const id = readString(created, "id");
   if (id === null) throw new Error("createReply answered without a draft id");
   const quoted =
     readString((created as { body?: unknown }).body, "content") ?? "";
+  for (const file of extras.attachments ?? []) {
+    await graph.call({
+      method: "POST",
+      path: `/users/${graph.mailbox}/messages/${id}/attachments`,
+      body: file,
+    });
+  }
   const updated = await graph.call({
     method: "PATCH",
     path: `/users/${graph.mailbox}/messages/${id}`,

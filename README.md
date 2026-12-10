@@ -11,11 +11,13 @@ for any office that answers a lot of email.
 ## What it does and never does
 
 - **Does:** read new email in the Inbox, decide whether it needs a reply, write a reply draft in the
-  same conversation (the original stays quoted underneath), and tag the draft with the Outlook
-  category **AI draft** so you can find them all.
+  same conversation (the original stays quoted underneath), attach documents from your document
+  library when the email needs them, and tag the draft with the Outlook category **AI draft** so
+  you can find them all.
 - **Never:** send, reply, forward, delete or move email. The app is not given Microsoft's
   Mail.Send permission at all, and every request it makes to Microsoft passes one check
-  ([src/graph.ts](src/graph.ts)) that refuses anything except reading mail and saving drafts.
+  ([src/graph.ts](src/graph.ts)) that refuses anything except reading mail, saving drafts and
+  adding files to them.
 - **Skips without asking any AI:** no-reply senders, newsletters and mailing lists, auto-replies,
   meeting invitations, your own email, and conversations you have already answered.
 - **Will not draft** a reply that contains a web or email address that is not in your notes or the
@@ -26,8 +28,11 @@ for any office that answers a lot of email.
 1. Every 60 seconds it asks Microsoft Graph for new email in the Inbox, logged in as its own app.
 2. Simple rules drop mail that needs no reply.
 3. For each remaining email, one AI model call decides, sorts it (repair, owner question, levy or
-   month-end, trade, other) and writes the reply using your notes in [voice.md](voice.md).
-4. Graph's `createReply` saves it in Drafts, threaded with the original.
+   month-end, trade, other), writes the reply's paragraphs using your notes in [voice.md](voice.md),
+   and picks any documents to attach from your library's index.
+4. The agent lays the reply out itself (greeting, paragraphs, then your sign-off word for word), so
+   drafts look the same whichever model wrote them. Graph's `createReply` saves it in Drafts,
+   threaded with the original, and the chosen files are added to it.
 5. A hidden marker on the original email records that it was handled, so nothing is drafted twice,
    a draft you deleted is not written again, and there is no database to look after.
 
@@ -59,9 +64,14 @@ Administrator** (only for step 1), and an API key for an AI model.
    provider and model the same way, or edit the env file: see [env.example](env.example) for every
    setting.
 
-3. **Write your notes.** Edit [voice.md](voice.md): who you are, how you write, what staff may and
-   may not promise, your emergency contacts and your sign-off. The agent only states facts that are
-   in these notes or in the email.
+3. **Write your notes.** Copy [voice.md](voice.md) to a file outside this folder and set
+   `VOICE_FILE` to it (or put the whole text in `VOICE_NOTES`, which on Fly.io is a secret): who
+   you are, how you write, what staff may and may not promise, your emergency contacts, and a
+   "Sign-off" heading whose text ends every draft exactly. The agent only states facts that are in
+   these notes or in the email. Set `TIME_ZONE` (for example `Pacific Standard Time`) so the
+   quoted original shows your local time.
+
+   Optionally add a **document library** (see below) and set `LIBRARY_DIR` to it.
 
 4. **Try it without writing anything.** `DRY_RUN=true npm run once:local` checks the mailbox once and
    prints what it would draft.
@@ -72,9 +82,33 @@ Administrator** (only for step 1), and an API key for an AI model.
    ```sh
    fly launch --no-deploy --copy-config --name your-app-name
    fly secrets import < ~/.config/outlook-draft-agent/env.local
+   fly secrets set VOICE_NOTES="$(cat ~/.config/outlook-draft-agent/your-notes.md)" \
+     TIME_ZONE="Pacific Standard Time" LIBRARY_DIR=/app/library-sample
    fly deploy
    fly logs
    ```
+
+   The first log line says which notes, how many library documents and which time zone it uses.
+
+## Document library
+
+When an email asks for a document (bylaws, minutes, an insurance certificate, a Form B, a move-in
+form), the agent can attach it. It never decides from a rule per document: the model reads the
+email and the library's index, a short title and note for each document, including who may
+receive it, and picks at most three. If nothing fits, the draft says the office will follow up and
+attaches nothing. A person still checks every draft before it is sent.
+
+The library is a plain folder with an `index.json`; [library-sample/](library-sample) is an
+example made of SAMPLE documents for an invented building, based on public BC sources (the
+Strata Property Act's standard bylaws and the regulation's Form B and Form K). Rebuild its PDFs
+with `node scripts/make-sample-library.ts`.
+
+Why a folder: it needs no permission beyond the Mail.ReadWrite the agent already has (adding a
+file to a draft is part of that), and the model only ever sees the index, never the files. The
+alternatives were left out for now: a SharePoint library needs the agent's app to be granted
+Sites.Selected for that one site, and a folder of emails in the same mailbox would need no new
+permission but is unusual to maintain. Only put documents in the library that the notes in its
+index say who may receive.
 
 ## What it costs
 
@@ -123,7 +157,12 @@ EVAL_BASE_URL=https://openrouter.ai/api/v1 EVAL_API_KEY=... npm run eval   # mod
 
 The code is in [src/](src): `graph.ts` (the only door to Microsoft, with its refusals),
 `mailbox.ts` (reading and drafting), `triage.ts` (the no-AI rules), `model.ts` (the prompt and the
-model call), `agent.ts` (one pass over the Inbox) and `main.ts` (settings and the loop).
+model call), `text.ts` (laying out the reply), `library.ts` (the document library), `agent.ts`
+(one pass over the Inbox) and `main.ts` (settings and the loop).
+
+`scripts/case-studies.ts` collects a live test run: you send case emails to a test mailbox, it
+finds each draft, grades it with the eval's checks and writes one page with the email, the draft,
+its attachments and the time it took.
 
 ## License
 
