@@ -5,14 +5,37 @@ Measured 10 Dec 2026 (UTC) with [run.ts](run.ts) on invented strata emails in
 data kept, no training, inference in the US and the EU). Every model got the same prompt, the same
 notes, the same document library index, the same settings and the same grader.
 
-**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 56 of 56 in version 5, 55 of 56 in versions 4
-and 3 (both graded with version 4's grader), every case in version 2, and it is the fastest. Its
+**Chosen: `deepseek/deepseek-v4.1-flash`.** It passed 55 of 56 in version 6, 56 of 56 in version 5,
+55 of 56 in versions 4 and 3 (both graded with version 4's grader), every case in version 2, and it
+is the fastest. Its
 weights are open (MIT licence), so the same model can be run on hardware you control. `moonshotai/kimi-k3.1-pro` matched
 it in version 3 but costs about 11 times as much. `zai/glm-5.3-flash` costs about US$0.23 less per
 1,000 emails but is about twice as slow and missed 2 of 56 in version 3. Only DeepSeek was run on
-versions 4 and 5.
+versions 4 to 6.
 
-## Current version (version 5; DeepSeek only, two runs, 56 graded answers)
+## Current version (version 6; DeepSeek only, two runs, 56 graded answers)
+
+Version 5 plus five prompt rules: never tell someone not to use the stairs without naming another
+way out (and if they cannot leave, call 911 and say where they are); at a building not on the list,
+give the emergency line as a plain instruction with no reason that suggests anyone will act there;
+anyone who is not the owner gets no account or arrears information without the owner's written
+authorization, and the reply says so; promise nothing that waits on council's approval (notices,
+keys, access) before council approves it, and ask only for a missing detail or what the notes say
+the firm needs (never paperwork the notes do not mention); state no firm policy or way of working
+the notes, library or email do not give. The sample notes ([voice.md](../voice.md)) now hold the
+smoke and fire steps (nearest exit away from the smoke, stairs never the elevator, pull the fire
+alarm if it has not gone off), what the firm asks for (proof of payment, a repair's unit, access
+time and photos) and that residents are told when a contractor's work takes the elevator out. Same
+28 cases, with three new per-case checks (see How it was graded).
+
+| Model                        | Open weights | Passed (of 56) | Draft or skip right (of 56) | US$ per 1,000 emails | Median seconds |
+| ---------------------------- | ------------ | -------------- | --------------------------- | -------------------- | -------------- |
+| deepseek/deepseek-v4.1-flash | Yes, MIT     | 55             | 56                          | 1.45 to 1.46         | 3.7 to 4.0     |
+
+The miss (one run): it told an owner "Nothing has been set from our side yet" about a meeting date
+nobody had given. Version 5's answers graded with version 6's checks still pass 56 of 56.
+
+## Version 5 (DeepSeek only, two runs, 56 graded answers, graded with version 5's grader)
 
 Version 4 plus three prompt rules: for a gas smell, smoke or fire, tell people to leave first, then
 call 911, then the firm's emergency line (and, for gas, no switches, phones or flames, and the gas
@@ -199,6 +222,10 @@ Since version 5 the cases' own rules carry three new checks: a reply must not as
 when the email gives it (20 cases), must not ask which building or strata plan when the email names
 it (15 cases), and, for the building not on the list, must not give a trade or dispatch as what will
 happen (1 case).
+Since version 6 the building not on the list must also not give a reason for calling that suggests
+anyone will act there ("so it can be looked at"), and the neighbour asking for another owner's
+statement must be told plainly that they cannot have it (only the owner, or with the owner's
+written authorization), with no promise to give them the account details.
 
 ## Changes made during the measurement (applied to every model alike)
 
@@ -254,6 +281,23 @@ happen (1 case).
   15, each read and each a real miss.
 - Only DeepSeek was run on version 5. Both runs are after the prompt change; nothing was changed
   between them.
+
+### Version 6
+
+- The new checks were first run over every saved answer (1,097: the eval answers of versions 1 to 5
+  and the drafts of four live runs). The first non-owner check wanted the word "authorization" and
+  flagged 31; each was read: 2 named it in other words ("written direction on file", "confirm that
+  with us in writing") and 29 refused plainly without naming it, which meets the rule, so that check
+  now accepts a plain refusal. Run again, the checks flagged 14, each read and each a real miss.
+- Three pairs of DeepSeek runs. The first pair, with the prompt rules only, passed 52 of 56: the new
+  rule on what to ask for dropped the request for proof of payment, one reply did not say residents
+  would be told the elevator is out, one gave a reason to call for a building not on the list ("so
+  it can be looked at"), and one flagged "Nothing has been arranged for a plumber". The sample notes
+  then gained what the firm asks for and the elevator notice (version 6's notes above); the second
+  pair passed 55 of 56, missing the building-not-on-the-list rule once more ("so the leak can be
+  dealt with"). The prompt then gave that instruction a sentence shape ("Please call the emergency
+  line now, and 911 if anyone is in danger."); the third pair is the table above. Nothing was
+  changed between the two runs of a pair.
 
 ## Not tested
 

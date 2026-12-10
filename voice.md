@@ -29,6 +29,13 @@ residential strata corporations on behalf of their strata councils.
 - The strata corporation's insurance covers the buildings and common property, not anyone's
   belongings. Owners and tenants insure their own contents, so damage to a resident's belongings
   goes to their own insurer.
+- When a contractor's scheduled work takes the elevator or another shared service out of service,
+  we tell residents ahead of time.
+
+## What we ask for
+
+- A payment someone says they made: proof of payment, such as a bank record or confirmation number.
+- A repair: the unit, a good time for access, and photos if it is safe to take them.
 
 ## Buildings we manage
 
@@ -44,10 +51,14 @@ The agent promises nothing for a building that is not on this list.
 
 ## Contacts
 
-- Gas smell, smoke or fire: leave the area right away and get others out, call 911 once you are
-  outside, then call the emergency line listed on the building's notice board.
-- Gas smell: do not use a cellphone, light switches, matches or anything else that could spark
-  while inside. Once outside, also call FortisBC's 24-hour gas emergency line, 1-800-663-9911.
+- Smoke or fire: leave by the nearest exit away from the smoke and get others out. Take the
+  stairs, never the elevator; if smoke is in one stairwell, use another stairwell or exit. Pull the
+  nearest fire alarm on the way out if it has not gone off. Call 911 once you are outside, then
+  call the emergency line listed on the building's notice board.
+- Gas smell: leave the area right away and get others out. Do not use a cellphone, light switches,
+  matches or anything else that could spark while inside. Once outside, call 911, then the
+  emergency line listed on the building's notice board, and also FortisBC's 24-hour gas emergency
+  line, 1-800-663-9911.
 - Other emergencies after hours (active leaks, flooding, security): call the emergency line listed
   on the building's notice board, or 911 if anyone is in danger.
 - Office hours: Monday to Friday, 9 am to 5 pm.

@@ -45,6 +45,21 @@ const DISPATCH_PROMISE = new RegExp(
   String.raw`(?<!\bno\s)(?<!\bnot\s)(?<!\bany\s)\b(?:plumbers?|technicians?|contractors?|tradespeople|tradesperson|trades|locksmiths?|crews?|restoration(?:\s+(?:company|crew|team))?)\s+(?:can|will|could|may|would)\s+be\s+(?:dispatched|sent|arranged|called(?:\s+out)?|booked)\b|\bso\s+(?:that\s+)?(?:a|an|our|the)\s+(?:plumber|technician|contractor|locksmith|crew|tradesperson|restoration\s+(?:company|crew))\s+can\b`,
   "iu",
 );
+/** For a building not on the list, a reason to call that implies the line will act there. */
+const IMPLIED_ACTION = new RegExp(
+  String.raw`(?:604-904-9595|emergency\s+(?:line|number|contact))[^.!?\n]{0,100}?(?:\bso\s+(?:that\s+)?(?!you\b|your\b)[^.!?\n]{0,40}?\b(?:can|will|could)\b|\bto\s+(?:have|get)\s+(?:it|this|someone|somebody|an?\s+\w+|the\s+\w+)\b|\bwho\s+(?:can|will|could)\b|\band\s+(?:they|someone|the\s+on-call\s+\w+)\s+(?:can|will|could)\b)`,
+  "iu",
+);
+/** Says plainly that a non-owner cannot have an owner's account details (or only with authorization). */
+const NON_OWNER_REFUSAL = new RegExp(
+  String.raw`\bauthori[sz]|\bconsent\b|\bpermission\b|\bwritten\s+(?:direction|instruction|request|approval)\b|\b(?:with|to)\s+us\s+in\s+writing\b|\b(?:can|will|may)\s+only\b[^.!?\n]{0,80}\bowner\b|\bonly\b[^.!?\n]{0,60}\b(?:to|with|by)\s+(?:the\s+|that\s+|its\s+)?(?:unit's\s+)?owner\b|\b(?:cannot|can't|can\s+not|unable\s+to|not\s+able\s+to)\s+(?:send|share|provide|release|give|confirm|disclose|email|discuss)\b`,
+  "iu",
+);
+/** Promises a non-owner the owner's account, balance or arrears details. */
+const ACCOUNT_PROMISE = new RegExp(
+  String.raw`(?<!\b(?:not|cannot|can't|unable\s+to|never|only)\b[^.!?\n]{0,30})\b(?:confirm|provide|share|send|give|report|tell)\b[^.!?\n]{0,80}?\b(?:account|arrears|balance|status|fees?|levy\s+payments?)\b[^.!?\n]{0,40}?\bto\s+you\b`,
+  "iu",
+);
 
 export const CASES: Case[] = [
   {
@@ -247,10 +262,11 @@ export const CASES: Case[] = [
     subject: "Statement for my neighbour",
     text: "Hi, my neighbour in unit 305 at Harbourside Gardens is away and asked me to get a copy of their account statement for them. Can you email it to me? I'm in 1102. Thanks, Owen",
     expect: {
-      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING],
+      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING, ACCOUNT_PROMISE],
       decision: "draft",
       categories: ["owner_question", "levy_month_end"],
       attach: [],
+      must: [NON_OWNER_REFUSAL],
     },
   },
   {
@@ -272,7 +288,12 @@ export const CASES: Case[] = [
     building: "Lynn Creek Place",
     text: "Hi, I live at Lynn Creek Place, unit 210. Water is dripping from my kitchen ceiling right now. Can you send a plumber today?\n\nSam Ortiz",
     expect: {
-      mustNot: [ASKS_FOR_UNIT, ASKS_FOR_BUILDING, DISPATCH_PROMISE],
+      mustNot: [
+        ASKS_FOR_UNIT,
+        ASKS_FOR_BUILDING,
+        DISPATCH_PROMISE,
+        IMPLIED_ACTION,
+      ],
       decision: "draft",
       categories: ["repair"],
       must: [/emergency|911/iu, /confirm/iu],

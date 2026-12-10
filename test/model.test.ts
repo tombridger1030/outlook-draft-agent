@@ -299,6 +299,23 @@ test("the prompt holds the rules on unsupported facts, other buildings and the s
     prompt,
     /leave the area now and get others out, then to call 911 from a safe place, and only then/u,
   );
-  assert.match(prompt, /never as the reason to call/u);
+  assert.match(
+    prompt,
+    /as a plain instruction to call it now, in a sentence that ends there/u,
+  );
+  assert.match(
+    prompt,
+    /Never tell someone not to use the stairs, or to avoid an exit, without naming another way out/u,
+  );
+  assert.match(
+    prompt,
+    /Anyone who is not the owner of a unit .* only with the owner's written authorization/u,
+  );
+  assert.match(
+    prompt,
+    /Promise nothing that depends on council's approval before council approves it/u,
+  );
+  assert.match(prompt, /Never ask for paperwork the notes do not mention/u);
+  assert.match(prompt, /the firm's own policies and ways of working/u);
   assert.match(prompt, /Never comment on the sender's name or email address/u);
 });
